@@ -305,3 +305,88 @@ VALUES (1, '默认模板',
         'body{font-family:Microsoft YaHei,Arial,sans-serif;margin:40px;} h1{color:#1a3c6e;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #ccc;padding:8px;} th{background:#f2f5f9;} .critical{color:#c0392b;font-weight:bold;} .high{color:#e67e22;font-weight:bold;} .medium{color:#f1c40f;} .low{color:#27ae60;}',
         1)
 ON DUPLICATE KEY UPDATE template_name = VALUES(template_name);
+
+-- =============================================================
+-- V6：AI SaaS 商业化体系（模型目录 / Token 计费 / 钱包 / 流水 / 订单）
+-- 与 migration/V6__ai_saas_billing.sql 保持一致（全新部署由此文件承载）
+-- =============================================================
+CREATE TABLE IF NOT EXISTS ai_models (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    provider    VARCHAR(32)  NOT NULL COMMENT '提供方: openai/deepseek/qwen/claude/local',
+    model       VARCHAR(64)  NOT NULL COMMENT '模型标识, 如 deepseek-chat',
+    display_name VARCHAR(64) NOT NULL DEFAULT '' COMMENT '前端展示名',
+    price       DECIMAL(10,4) NOT NULL DEFAULT 0 COMMENT '单价: 积分/千token(输入+输出合计)',
+    status      VARCHAR(16)  NOT NULL DEFAULT 'enabled' COMMENT 'enabled/disabled',
+    description VARCHAR(255) NOT NULL DEFAULT '' COMMENT '能力说明(供前端展示)',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_ai_models_model (model)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 模型目录与计费单价';
+
+CREATE TABLE IF NOT EXISTS token_usage (
+    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id       BIGINT       NOT NULL,
+    provider      VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '提供方',
+    model         VARCHAR(64)  NOT NULL COMMENT '模型标识',
+    endpoint      VARCHAR(64)  NOT NULL DEFAULT '' COMMENT 'AI 接口路径, 如 /api/v1/chat',
+    input_tokens  INT NOT NULL DEFAULT 0,
+    output_tokens INT NOT NULL DEFAULT 0,
+    cost          DECIMAL(12,4) NOT NULL DEFAULT 0 COMMENT '本次消耗积分(向后兼容字段)',
+    credits       DECIMAL(12,4) NOT NULL DEFAULT 0 COMMENT '本次实际扣减积分',
+    duration_ms   INT NOT NULL DEFAULT 0 COMMENT 'AI 调用耗时(毫秒)',
+    create_time   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_token_usage_user_time (user_id, create_time),
+    KEY idx_token_usage_model (model)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI Token 用量与计费流水';
+
+CREATE TABLE IF NOT EXISTS user_wallet (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT NOT NULL,
+    balance     DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '积分余额',
+    total_charged DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '累计充值/赠送',
+    total_consumed DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '累计消费',
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_wallet_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户积分钱包';
+
+CREATE TABLE IF NOT EXISTS wallet_transaction (
+    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id       BIGINT NOT NULL,
+    type          VARCHAR(16) NOT NULL COMMENT 'recharge/consume/refund/grant',
+    amount        DECIMAL(14,4) NOT NULL COMMENT '变动积分(正负号表示方向)',
+    balance_after DECIMAL(14,4) NOT NULL COMMENT '变动后余额',
+    ref_type      VARCHAR(24) NOT NULL DEFAULT '' COMMENT '关联对象: order/ai_call/system',
+    ref_id        VARCHAR(64) NOT NULL DEFAULT '' COMMENT '关联单号/流水ID',
+    remark        VARCHAR(255) NOT NULL DEFAULT '',
+    create_time   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_wallet_txn_user_time (user_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='钱包交易流水';
+
+CREATE TABLE IF NOT EXISTS orders (
+    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
+    out_trade_no VARCHAR(64)  NOT NULL COMMENT '商户订单号(平台生成)',
+    user_id      BIGINT       NOT NULL,
+    channel      VARCHAR(16)  NOT NULL COMMENT 'wechat/alipay/mock',
+    amount       DECIMAL(12,2) NOT NULL COMMENT '充值金额(元)',
+    credits      DECIMAL(14,4) NOT NULL COMMENT '到账积分(amount × 汇率)',
+    status       VARCHAR(16)  NOT NULL DEFAULT 'created' COMMENT 'created/paid/failed/refunded/closed',
+    payment_time DATETIME     NULL COMMENT '支付完成时间(回调写入)',
+    channel_trade_no VARCHAR(64) NOT NULL DEFAULT '' COMMENT '渠道流水号(回调写入)',
+    create_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_orders_out_trade_no (out_trade_no),
+    KEY idx_orders_user (user_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='充值订单';
+
+-- 内置模型目录种子（价格单位：积分/千token，可经管理端调整）
+INSERT INTO ai_models (provider, model, display_name, price, status, description) VALUES
+    ('deepseek', 'deepseek-chat',   'DeepSeek Chat',      1.0000, 'enabled', '高性价比通用对话与代码分析'),
+    ('qwen',     'qwen-plus',       '通义千问 Qwen-Plus', 2.0000, 'enabled', '阿里云通义千问，中文安全知识覆盖好'),
+    ('openai',   'gpt-4o-mini',     'GPT-4o mini',        3.0000, 'enabled', 'OpenAI 轻量旗舰，综合能力强'),
+    ('claude',   'claude-3-5-sonnet','Claude 3.5 Sonnet', 8.0000, 'enabled', 'Anthropic 长文本代码审计'),
+    ('local',    'local-llm',       '本地模型 (Ollama)',  0.0000, 'enabled', '私有化部署，零积分消耗')
+ON DUPLICATE KEY UPDATE display_name = VALUES(display_name);
+
+-- 新用户注册即送体验积分（运营可调；钱包行在首次 AI 调用/充值时懒创建，
+-- 此处为已存在用户补充历史钱包，新用户由 WalletService 懒创建并赠送）
