@@ -1,0 +1,27 @@
+# 环境变量（真实密钥，绝不提交）
+.env
+.env.local
+.env.bak
+.env.bak-*
+*.env.pre-rollback-*
+
+# 证书与密钥
+certs/
+*.pem
+*.key
+
+# 部署运行产物（备份/快照/导出镜像）
+backups/
+*.tar
+*.sql.gz
+
+# 日志
+logs/
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# AI 工具缓存
+.mimosa/
