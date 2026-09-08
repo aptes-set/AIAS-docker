@@ -25,3 +25,17 @@ Thumbs.db
 
 # AI 工具缓存
 .mimosa/
+
+# 构建/依赖垃圾（防止源码仓库操作残留入库）
+**/__pycache__/
+**/.pytest_cache/
+*.pyc
+*.pyo
+**/node_modules/
+**/target/
+**/dist/
+**/build/
+**/venv/
+**/.venv/
+tmp/
+cache/

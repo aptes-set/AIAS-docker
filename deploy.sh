@@ -5,7 +5,7 @@
 # 流程：环境检测 -> Docker 检测 -> 创建环境变量 -> 拉取源码
 #       -> 构建镜像 -> 初始化数据库 -> 启动服务 -> 健康检查 -> 输出访问地址
 # 用法：./deploy.sh [SOURCE_DIR]
-#   SOURCE_DIR 可选：源码仓库路径，默认自动探测 ../sentinel-projects
+#   SOURCE_DIR 可选：源码仓库路径，默认自动探测 ../projects
 # =============================================================
 set -euo pipefail
 
@@ -140,23 +140,26 @@ else
   info "原 .env 已备份为 .env.bak-$TS"
 fi
 
-# 探测源码目录：优先同级 sentinel-projects，其次部署仓库内嵌（源码仓库克隆 docker 仓库时）
+# 探测源码目录：优先同级 projects，其次旧目录名 sentinel-projects / 内嵌部署
 detect_source_dir(){
   if [ -n "$SOURCE_DIR_ARG" ]; then
     echo "$SOURCE_DIR_ARG"; return
   fi
-  if [ -d ../sentinel-projects/sentinel-x ]; then echo "../sentinel-projects"
-  elif [ -d ../sentinel-x ]; then echo ".."
+  for cand in ../projects ../sentinel-projects; do
+    if [ -d "$cand/sentinel-x" ]; then echo "$cand"; return; fi
+  done
+  if [ -d ../sentinel-x ]; then echo ".."
+  elif [ -d ./projects/sentinel-x ]; then echo "./projects"
   elif [ -d ./sentinel-projects/sentinel-x ]; then echo "./sentinel-projects"
   else echo ""
   fi
 }
 SOURCE_DIR="$(detect_source_dir)"
-set_env_var SOURCE_DIR "${SOURCE_DIR:-../sentinel-projects}"
+set_env_var SOURCE_DIR "${SOURCE_DIR:-../projects}"
 if [ -n "$SOURCE_DIR" ]; then
   info "源码目录: $SOURCE_DIR"
 else
-  warn "未找到源码目录，将在第 4 步自动克隆到 ../sentinel-projects"
+  warn "未找到源码目录，将在第 4 步自动克隆到 ../projects"
 fi
 
 # 仅替换仍为 ChangeMe_ 占位符的敏感项，已有人工配置的值不会被覆盖
@@ -188,8 +191,9 @@ if ! grep -qE "^ADMIN_PASSWORD_HASH=.+" .env; then
     ADMIN_HASH=$(printf '%s' "$ADMIN_PASS" | docker run --rm -i python:3.11-slim sh -c \
       "pip install --quiet bcrypt && python -c \"import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.read().encode(), bcrypt.gensalt(10)).decode())\"" 2>/dev/null | tail -n1)
   fi
+  # 单引号包裹：BCrypt 哈希含 $，防止 shell source 与 compose 插值破坏其字面值
   if [ -n "$ADMIN_HASH" ]; then
-    set_env_var ADMIN_PASSWORD_HASH "$ADMIN_HASH"
+    set_env_var ADMIN_PASSWORD_HASH "'$ADMIN_HASH'"
     info "管理员初始密码已随机生成（写入 .env 的 ADMIN_PASSWORD，仅首次登录使用）"
   else
     warn "BCrypt 哈希生成失败，将使用占位密码模式：MySQL 写入占位值，backend 启动时自动重哈希（不存在固定弱密码）"
@@ -209,9 +213,12 @@ is_source_tree(){ [ -f "$1/sentinel-x/pom.xml" ] && [ -d "$1/engine" ]; }
 
 if ! is_source_tree "$SOURCE_DIR"; then
   info "源码目录无效（$SOURCE_DIR），尝试克隆源码仓库..."
-  git clone --depth 1 "$SOURCE_REPO_URL" ../sentinel-projects || die "源码克隆失败，请手动执行: git clone $SOURCE_REPO_URL ../sentinel-projects"
-  set_env_var SOURCE_DIR "../sentinel-projects"
-  SOURCE_DIR="../sentinel-projects"
+  if [ -e ../projects ] && ! is_source_tree ../projects; then
+    die "../projects 已存在但不是有效的源码仓库，请清理或手动指定: ./deploy.sh <源码路径>"
+  fi
+  git clone --depth 1 "$SOURCE_REPO_URL" ../projects || die "源码克隆失败，请手动执行: git clone $SOURCE_REPO_URL ../projects"
+  set_env_var SOURCE_DIR "../projects"
+  SOURCE_DIR="../projects"
 else
   if git -C "$SOURCE_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     info "更新源码（git pull --ff-only）..."

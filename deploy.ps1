@@ -91,12 +91,14 @@ if (-not (Test-Path ".env")) {
     Write-Info "原 .env 已备份为 .env.bak-$Ts"
 }
 
-# 探测源码目录
+# 探测源码目录：优先同级 projects，其次旧目录名 sentinel-projects / 内嵌部署
 if (-not $SourceDir) {
-    if (Test-Path "..\sentinel-projects\sentinel-x") { $SourceDir = "..\sentinel-projects" }
+    if (Test-Path "..\projects\sentinel-x") { $SourceDir = "..\projects" }
+    elseif (Test-Path "..\sentinel-projects\sentinel-x") { $SourceDir = "..\sentinel-projects" }
     elseif (Test-Path "..\sentinel-x") { $SourceDir = ".." }
+    elseif (Test-Path ".\projects\sentinel-x") { $SourceDir = ".\projects" }
     elseif (Test-Path ".\sentinel-projects\sentinel-x") { $SourceDir = ".\sentinel-projects" }
-    else { $SourceDir = "..\sentinel-projects" }
+    else { $SourceDir = "..\projects" }
 }
 Set-EnvVar -Key "SOURCE_DIR" -Value ($SourceDir -replace "\\", "/")
 Write-Info "源码目录: $SourceDir"
@@ -128,7 +130,8 @@ if ($hashHits.Count -eq 0) {
         $adminHash = ($adminPass | docker run --rm -i python:3.11-slim sh -c "pip install --quiet bcrypt && python -c `"import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.read().encode(), bcrypt.gensalt(10)).decode())`"" 2>$null | Select-Object -Last 1)
     } catch { $adminHash = "" }
     if ($adminHash) {
-        Set-EnvVar -Key "ADMIN_PASSWORD_HASH" -Value $adminHash.Trim()
+        # 单引号包裹：BCrypt 哈希含 $，防止 compose 插值破坏其字面值
+        Set-EnvVar -Key "ADMIN_PASSWORD_HASH" -Value ("'" + $adminHash.Trim() + "'")
         Write-Info "管理员初始密码已随机生成（写入 .env 的 ADMIN_PASSWORD，仅首次登录使用）"
     } else {
         Write-Warn2 "BCrypt 哈希生成失败，将使用占位密码模式：MySQL 写入占位值，backend 启动时自动重哈希（不存在固定弱密码）"
@@ -142,10 +145,13 @@ Write-Step "4/9 拉取源码"
 $sourceRepoUrl = if ($env:SENTINEL_SOURCE_REPO_URL) { $env:SENTINEL_SOURCE_REPO_URL } else { "https://gitee.com/aptes-906/sentinel.git" }
 if (-not (Test-Path (Join-Path $SourceDir "sentinel-x\pom.xml"))) {
     Write-Info "源码目录无效（$SourceDir），尝试克隆源码仓库..."
-    git clone --depth 1 $sourceRepoUrl "..\sentinel-projects"
-    if ($LASTEXITCODE -ne 0) { Die "源码克隆失败，请手动执行: git clone $sourceRepoUrl ..\sentinel-projects" }
-    Set-EnvVar -Key "SOURCE_DIR" -Value "../sentinel-projects"
-    $SourceDir = "..\sentinel-projects"
+    if ((Test-Path "..\projects") -and -not (Test-Path "..\projects\sentinel-x\pom.xml")) {
+        Die "..\projects 已存在但不是有效的源码仓库，请清理或手动指定源码路径"
+    }
+    git clone --depth 1 $sourceRepoUrl "..\projects"
+    if ($LASTEXITCODE -ne 0) { Die "源码克隆失败，请手动执行: git clone $sourceRepoUrl ..\projects" }
+    Set-EnvVar -Key "SOURCE_DIR" -Value "../projects"
+    $SourceDir = "..\projects"
 } else {
     git -C $SourceDir pull --ff-only 2>$null
     if ($LASTEXITCODE -ne 0) { Write-Warn2 "源码更新失败（本地有改动或网络问题），使用现有代码继续" }

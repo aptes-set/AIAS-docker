@@ -3,8 +3,8 @@
 #
 # 目录约定：
 #   - 本文件位于 sentinel-docker/（部署仓库）
-#   - 源码位于 sentinel-projects/（源码仓库），经 SOURCE_DIR 指向
-#     默认 ../sentinel-projects；源码仓库内嵌部署时用 SOURCE_DIR=..
+#   - 源码位于 projects/（源码仓库），经 SOURCE_DIR 指向
+#     默认 ../projects；源码仓库内嵌部署时用 SOURCE_DIR=..
 #   - 用法：
 #     1. ./deploy.sh （推荐，自动完成全部步骤）
 #     2. 或手动：cp env/.env.example .env 并修改全部 ChangeMe_ 占位符，
@@ -93,10 +93,10 @@ services:
   # ---------------- 后端 Spring Boot ----------------
   backend:
     build:
-      context: ${SOURCE_DIR:-../sentinel-projects}/backend
+      context: ${SOURCE_DIR:-../projects}/backend
       dockerfile: Dockerfile
       additional_contexts:
-        project: ${SOURCE_DIR:-../sentinel-projects}/sentinel-x
+        project: ${SOURCE_DIR:-../projects}/sentinel-x
     image: sentinel-x/backend:4.0
     container_name: sentinel-backend
     restart: unless-stopped
@@ -150,10 +150,10 @@ services:
   # ---------------- 扫描引擎 Python ----------------
   engine:
     build:
-      context: ${SOURCE_DIR:-../sentinel-projects}/engine
+      context: ${SOURCE_DIR:-../projects}/engine
       dockerfile: Dockerfile
       additional_contexts:
-        project: ${SOURCE_DIR:-../sentinel-projects}/sentinel-x-engine
+        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
     image: sentinel-x/engine:4.0
     container_name: sentinel-engine
     restart: unless-stopped
@@ -178,6 +178,8 @@ services:
       SANDBOX_PLUGIN_TIMEOUT: "600"
       SANDBOX_MAX_MEMORY_MB: ${SANDBOX_MAX_MEMORY_MB:-512}
       SANDBOX_CPU_SECONDS: "900"
+      # SSL/TLS 安全策略：默认安全模式（校验证书）；仅授权测试环境显式开启
+      ALLOW_INSECURE_SSL: ${ALLOW_INSECURE_SSL:-false}
       # AI 中台辅助研判（授权渗透 AI 增强）：AI 未启用时引擎自动关闭该功能（fail-open）
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
     depends_on:
@@ -212,7 +214,7 @@ services:
 
   ai-platform:
     build:
-      context: ${SOURCE_DIR:-../sentinel-projects}/ai-platform
+      context: ${SOURCE_DIR:-../projects}/ai-platform
       dockerfile: Dockerfile
     image: sentinel-x/ai-platform:4.0
     container_name: sentinel-ai
@@ -248,10 +250,10 @@ services:
   # ---------------- 前端 Nginx ----------------
   frontend:
     build:
-      context: ${SOURCE_DIR:-../sentinel-projects}/frontend
+      context: ${SOURCE_DIR:-../projects}/frontend
       dockerfile: Dockerfile
       additional_contexts:
-        project: ${SOURCE_DIR:-../sentinel-projects}/sentinel-x-frontend
+        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
     image: sentinel-x/frontend:4.0
     container_name: sentinel-frontend
     restart: unless-stopped

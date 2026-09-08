@@ -2,14 +2,14 @@
 
 本仓库承载 Sentinel-X 的全部部署资产：编排文件、一键部署/回滚/健康检查脚本、
 数据库初始化、Prometheus 告警与 Nginx 配置。**业务源码位于独立仓库
-`sentinel-projects/`**，本仓库通过 `.env` 中的 `SOURCE_DIR` 变量引用它。
+`projects/`**，本仓库通过 `.env` 中的 `SOURCE_DIR` 变量引用它。
 
 推荐目录布局（部署仓库与源码仓库同级）：
 
 ```
 /opt/sentinel/
 ├── sentinel-docker/       # 本仓库（部署）
-└── sentinel-projects/     # 源码仓库（deploy.sh 可自动克隆）
+└── projects/              # 源码仓库（deploy.sh 可自动克隆）
 ```
 
 ## 文件总览
@@ -93,12 +93,12 @@ python3 scripts/check_environment.py    # 逐项 PASS/FAIL，含端口与磁盘�
 ```bash
 mkdir -p /opt/sentinel && cd /opt/sentinel
 git clone <部署仓库地址> sentinel-docker
-git clone <源码仓库地址> sentinel-projects     # 或交给 deploy.sh 自动克隆
+git clone <源码仓库地址> projects              # 或交给 deploy.sh 自动克隆
 cd sentinel-docker
 ```
 
 > `deploy.sh` 会在源码目录缺失时自动执行
-> `git clone --depth 1 https://gitee.com/aptes-906/sentinel.git ../sentinel-projects`。
+> `git clone --depth 1 https://gitee.com/aptes-906/sentinel.git ../projects`。
 
 ## 四、环境配置
 
@@ -115,7 +115,7 @@ vi .env    # 替换全部 ChangeMe_ 占位符；生产环境参考 env/.env.prod
 
 | 变量 | 说明 |
 | --- | --- |
-| `SOURCE_DIR` | 源码仓库相对路径，默认 `../sentinel-projects` |
+| `SOURCE_DIR` | 源码仓库相对路径，默认 `../projects` |
 | `MYSQL_ROOT_PASSWORD` / `MYSQL_PASSWORD` | 数据库凭据（随机强密码） |
 | `REDIS_PASSWORD` / `RABBITMQ_DEFAULT_PASS` | 中间件凭据 |
 | `JWT_SECRET` | ≥ 32 字节随机串 |
@@ -171,7 +171,7 @@ ls backups/                               # 部署快照与数据库备份
 ```bash
 cd sentinel-docker
 git pull                                  # 更新部署仓库
-git -C ../sentinel-projects pull          # 更新源码仓库
+git -C ../projects pull                    # 更新源码仓库
 ./deploy.sh                               # 自动：备份旧镜像标签 + 备份数据库 + 重建
 ./health-check.sh
 ```
@@ -188,7 +188,7 @@ docker exec sentinel-mysql sh -c \
   | gzip > backups/db/manual_$(date +%Y%m%d_%H%M%S).sql.gz
 
 # 也可使用源码仓库自带的备份脚本
-../sentinel-projects/scripts/backup-db.sh
+../projects/scripts/backup-db.sh
 
 # 导出当前镜像（离线归档，可选）
 docker save sentinel-x/backend:4.0 | gzip > backups/images/backend_4.0.tar.gz
