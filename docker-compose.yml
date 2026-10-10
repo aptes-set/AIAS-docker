@@ -95,15 +95,15 @@ services:
     build:
       context: ${SOURCE_DIR:-../projects}/backend
       dockerfile: Dockerfile
-      additional_contexts:
-        project: ${SOURCE_DIR:-../projects}/sentinel-x
+#      additional_contexts:
+#        project: ${SOURCE_DIR:-../projects}/sentinel-x
     image: sentinel-x/backend:4.0
     container_name: sentinel-backend
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # 数据源（覆盖 application.yml 默认值）
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
       # Redis
@@ -152,8 +152,8 @@ services:
     build:
       context: ${SOURCE_DIR:-../projects}/engine
       dockerfile: Dockerfile
-      additional_contexts:
-        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
+#      additional_contexts:
+#        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
     image: sentinel-x/engine:4.0
     container_name: sentinel-engine
     restart: unless-stopped
@@ -252,8 +252,8 @@ services:
     build:
       context: ${SOURCE_DIR:-../projects}/frontend
       dockerfile: Dockerfile
-      additional_contexts:
-        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
+#      additional_contexts:
+#        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
     image: sentinel-x/frontend:4.0
     container_name: sentinel-frontend
     restart: unless-stopped

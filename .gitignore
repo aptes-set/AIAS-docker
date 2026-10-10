@@ -92,3 +92,9 @@ docker-compose.override.yml
 *.swo
 *~
 
+
+# 本地备份与临时文件
+*.bak
+*.bak.*
+*.orig
+mysql-utf8.cnf

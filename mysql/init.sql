@@ -1,392 +1,617 @@
 -- =============================================================
--- Sentinel-X V3.0 数据库初始化脚本
--- 由 MySQL 官方镜像在首次启动时自动执行（docker-entrypoint-initdb.d）
--- 字符集：utf8mb4 / InnoDB
--- 说明：表结构与后端 MyBatis-Plus 实体类一一对应
---   （com.sentinel.sentinel_x.entity.*，驼峰自动映射为下划线列）
--- 默认管理员：admin / Admin@SentinelX2026 （首次登录后请立即修改密码！）
+-- Sentinel-X V4.0 数据库初始化脚本
+-- 字符集：utf8mb4 / utf8mb4_unicode_ci
+-- 表结构：21 张表（与运行库一致）
+-- 种子数据：role / permission / role_permission / user_account(admin)
+-- 默认管理员：admin / Admin@SentinelX2026（首次登录后请立即修改）
 -- =============================================================
 
--- ---------------- 用户表 ----------------
-CREATE TABLE IF NOT EXISTS user_account (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    username        VARCHAR(64)  NOT NULL                COMMENT '用户名',
-    password        VARCHAR(100) NOT NULL                COMMENT 'BCrypt 密码摘要',
-    role            VARCHAR(32)  DEFAULT NULL            COMMENT '角色（旧字段，保留不用，实际以 user_role 为准）',
-    refresh_token   VARCHAR(512) DEFAULT NULL            COMMENT '刷新令牌',
-    last_login_ip   VARCHAR(64)  DEFAULT NULL            COMMENT '最后登录 IP',
-    device_code     VARCHAR(128) DEFAULT NULL            COMMENT '绑定设备码',
-    last_login_time DATETIME     DEFAULT NULL            COMMENT '最后登录时间',
-    status          TINYINT      NOT NULL DEFAULT 1      COMMENT '状态：1 正常 / 0 禁用',
-    deleted         TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0 未删除 / 1 已删除',
-    must_change_password TINYINT NOT NULL DEFAULT 0      COMMENT '1 首次登录/被重置密码后需强制修改密码；0 正常',
-    create_time     DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_user_account_username (username)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户账户表';
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
 
--- ---------------- 角色表 ----------------
-CREATE TABLE IF NOT EXISTS role (
-    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    role_name   VARCHAR(64) NOT NULL                COMMENT '角色名称',
-    role_code   VARCHAR(64) NOT NULL                COMMENT '角色编码',
-    description VARCHAR(255) DEFAULT NULL           COMMENT '描述',
-    create_time DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_role_code (role_code)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '角色表';
+CREATE DATABASE IF NOT EXISTS `sentinel_x`
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+USE `sentinel_x`;
 
--- ---------------- 权限表 ----------------
-CREATE TABLE IF NOT EXISTS permission (
-    id         BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    perm_name  VARCHAR(64)  NOT NULL                COMMENT '权限名称',
-    perm_code  VARCHAR(128) NOT NULL                COMMENT '权限编码',
-    perm_type  VARCHAR(32)  DEFAULT NULL            COMMENT '权限类型：menu/button/api',
-    parent_id  BIGINT       DEFAULT NULL            COMMENT '父权限 ID',
-    path       VARCHAR(255) DEFAULT NULL            COMMENT '接口路径',
-    method     VARCHAR(16)  DEFAULT NULL            COMMENT 'HTTP 方法',
-    create_time DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_permission_code (perm_code)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '权限表';
+-- ==================== 表结构 ====================
 
--- ---------------- 用户-角色关联表 ----------------
-CREATE TABLE IF NOT EXISTS user_role (
-    id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id     BIGINT   NOT NULL COMMENT '用户 ID',
-    role_id     BIGINT   NOT NULL COMMENT '角色 ID',
-    create_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_user_role (user_id, role_id),
-    KEY idx_user_role_role (role_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '用户-角色关联表';
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- ---------------- 角色-权限关联表 ----------------
-CREATE TABLE IF NOT EXISTS role_permission (
-    id            BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
-    role_id       BIGINT   NOT NULL COMMENT '角色 ID',
-    permission_id BIGINT   NOT NULL COMMENT '权限 ID',
-    create_time   DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_role_permission (role_id, permission_id),
-    KEY idx_role_permission_perm (permission_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '角色-权限关联表';
 
--- ---------------- 资产分组表 ----------------
-CREATE TABLE IF NOT EXISTS asset_group (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    group_name  VARCHAR(128) NOT NULL                COMMENT '分组名称',
-    description VARCHAR(255) DEFAULT NULL            COMMENT '描述',
-    user_id     BIGINT       DEFAULT NULL            COMMENT '所属用户',
-    create_time DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    KEY idx_asset_group_user (user_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '资产分组表';
 
--- ---------------- 资产表 ----------------
-CREATE TABLE IF NOT EXISTS asset (
-    id         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    asset_name VARCHAR(128) DEFAULT NULL           COMMENT '资产名称',
-    target     VARCHAR(255) NOT NULL               COMMENT '目标（域名/IP/URL）',
-    asset_type VARCHAR(32)  DEFAULT NULL           COMMENT '资产类型：domain/ip/url/web',
-    group_id   BIGINT       DEFAULT NULL           COMMENT '所属分组 ID',
-    owner      VARCHAR(64)  DEFAULT NULL           COMMENT '负责人',
-    user_id    BIGINT       DEFAULT NULL           COMMENT '所属用户',
-    status     TINYINT      DEFAULT NULL           COMMENT '状态',
-    deleted    TINYINT      NOT NULL DEFAULT 0     COMMENT '逻辑删除：0 未删除 / 1 已删除',
-    create_time DATETIME    DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (id),
-    KEY idx_asset_user (user_id),
-    KEY idx_asset_group (group_id),
-    KEY idx_asset_target (target)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '资产表';
 
--- ---------------- 扫描任务表 ----------------
-CREATE TABLE IF NOT EXISTS scan_task (
-    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    task_name   VARCHAR(128) DEFAULT NULL          COMMENT '任务名称',
-    target      VARCHAR(255) DEFAULT NULL          COMMENT '扫描目标',
-    scan_type   VARCHAR(32)  DEFAULT NULL          COMMENT '扫描类型',
-    status      VARCHAR(32)  DEFAULT NULL          COMMENT '任务状态（TaskStatus code）',
-    progress    INT          DEFAULT NULL          COMMENT '进度 0-100',
-    user_id     BIGINT       DEFAULT NULL          COMMENT '所属用户',
-    error_msg   TEXT         DEFAULT NULL          COMMENT '错误信息',
-    options     TEXT         DEFAULT NULL          COMMENT '扫描选项（JSON 字符串）',
-    result_json LONGTEXT     DEFAULT NULL          COMMENT '扫描结果（JSON 字符串）',
-    auto_report TINYINT(1)   DEFAULT NULL          COMMENT '是否自动生成报告：0/1',
-    create_time DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (id),
-    KEY idx_scan_task_user (user_id),
-    KEY idx_scan_task_status (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '扫描任务表';
+DROP TABLE IF EXISTS `ai_models`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ai_models` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `provider` varchar(32) NOT NULL COMMENT 'æä¾›æ–¹: openai/deepseek/qwen/claude/local',
+  `model` varchar(64) NOT NULL COMMENT 'æ¨¡åž‹æ ‡è¯†, å¦‚ deepseek-chat',
+  `display_name` varchar(64) NOT NULL DEFAULT '' COMMENT 'å‰ç«¯å±•ç¤ºå',
+  `price` decimal(10,4) NOT NULL DEFAULT '0.0000' COMMENT 'å•ä»·: ç§¯åˆ†/åƒtoken(è¾“å…¥+è¾“å‡ºåˆè®¡)',
+  `status` varchar(16) NOT NULL DEFAULT 'enabled' COMMENT 'enabled/disabled',
+  `description` varchar(255) NOT NULL DEFAULT '' COMMENT 'èƒ½åŠ›è¯´æ˜Ž(ä¾›å‰ç«¯å±•ç¤º)',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_models_model` (`model`)
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI æ¨¡åž‹ç›®å½•ä¸Žè®¡è´¹å•ä»·';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `ai_rule_template`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `ai_rule_template` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `rule_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'è§„åˆ™åç§°ï¼ˆè‹±æ–‡çŸ­æ¨ªçº¿å‘½åï¼‰',
+  `rule_type` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'regex' COMMENT 'è§„åˆ™ç±»åž‹ï¼šregex|ast|semantic',
+  `rule_content` longtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'è§„åˆ™å†…å®¹ï¼ˆJSONï¼špattern/flags/target ç­‰ï¼‰',
+  `explanation` varchar(2000) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è§„åˆ™è¯´æ˜Ž',
+  `target_type` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ä½œç”¨ç›®æ ‡ï¼šbody/header/url/js/config',
+  `source` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ai' COMMENT 'æ¥æºï¼šai=AI ç”Ÿæˆï¼Œmanual=äººå·¥å½•å…¥',
+  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft' COMMENT 'çŠ¶æ€ï¼šdraft=è‰ç¨¿ï¼Œenabled=å·²å¯ç”¨ï¼ˆå¼•æ“Žå¯è§ï¼‰ï¼Œdisabled=åœç”¨',
+  `sync_time` datetime DEFAULT NULL COMMENT 'æœ€è¿‘ä¸€æ¬¡åŒæ­¥/å¯ç”¨æ—¶é—´ï¼ˆå¼•æ“ŽåŒæ­¥é€šé“é¢„ç•™ï¼‰',
+  `created_by` bigint NOT NULL COMMENT 'åˆ›å»ºäººç”¨æˆ· ID',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_rule_name` (`rule_name`),
+  KEY `idx_ai_rule_status` (`status`),
+  KEY `idx_ai_rule_creator` (`created_by`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI è§„åˆ™æ¨¡æ¿è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `asset`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `asset` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `asset_name` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'èµ„äº§åç§°',
+  `target` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ç›®æ ‡ï¼ˆåŸŸå/IP/URLï¼‰',
+  `asset_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'èµ„äº§ç±»åž‹ï¼šdomain/ip/url/web',
+  `group_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žåˆ†ç»„ ID',
+  `owner` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è´Ÿè´£äºº',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žç”¨æˆ·',
+  `status` tinyint DEFAULT NULL COMMENT 'çŠ¶æ€',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT 'é€»è¾‘åˆ é™¤ï¼š0 æœªåˆ é™¤ / 1 å·²åˆ é™¤',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_asset_user` (`user_id`),
+  KEY `idx_asset_group` (`group_id`),
+  KEY `idx_asset_target` (`target`)
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='èµ„äº§è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `asset_group`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `asset_group` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `group_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'åˆ†ç»„åç§°',
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æè¿°',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žç”¨æˆ·',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_asset_group_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='èµ„äº§åˆ†ç»„è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `expert_analysis`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `expert_analysis` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `user_id` bigint NOT NULL COMMENT 'å½’å±žç”¨æˆ· ID',
+  `vuln_id` bigint DEFAULT NULL COMMENT 'å…³è”æ¼æ´ž IDï¼ˆå¯é€‰ï¼Œç”¨äºŽæ¼æ´žè¯¦æƒ…é¡µå±•ç¤ºï¼‰',
+  `vuln_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æ¼æ´žç±»åž‹ï¼ˆidor/privilege_escalation/logic_bypass...ï¼‰',
+  `target_url` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è„±æ•åŽçš„ç›®æ ‡è·¯å¾„',
+  `attack_chain` text COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æ”»å‡»é“¾è·¯ï¼ˆJSON æ•°ç»„ï¼šstep/action/resultï¼‰',
+  `key_params` text COLLATE utf8mb4_unicode_ci COMMENT 'å…³é”®å‚æ•°æ ‡æ³¨ï¼ˆJSON æ•°ç»„ï¼šname/type/riskï¼‰',
+  `key_evidence` text COLLATE utf8mb4_unicode_ci COMMENT 'å…³é”®è¯æ®ï¼ˆJSON æ•°ç»„ï¼štype/descriptionï¼‰',
+  `conclusion` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ç»“è®ºï¼šconfirmed/suspected/false_positive',
+  `expert_notes` text COLLATE utf8mb4_unicode_ci COMMENT 'äººå·¥è¡¥å……è¯´æ˜Ž',
+  `ai_signal` text COLLATE utf8mb4_unicode_ci COMMENT 'AI è®­ç»ƒä¿¡å·ï¼ˆconvert-expert-signal å›žå†™ï¼‰',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT NULL COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_vuln_id` (`vuln_id`),
+  KEY `idx_vuln_type` (`vuln_type`),
+  KEY `idx_conclusion` (`conclusion`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='äººå·¥ç ”åˆ¤è®°å½•è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `knowledge_contribution`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `knowledge_contribution` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `user_id` bigint NOT NULL COMMENT 'å½’å±žç”¨æˆ· ID',
+  `vuln_type` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æ¼æ´žç±»åž‹',
+  `target_type` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ç›®æ ‡ç³»ç»Ÿç±»åž‹ï¼ˆå¦‚ ç”µå•†ç³»ç»Ÿï¼‰',
+  `attack_chain` text COLLATE utf8mb4_unicode_ci COMMENT 'æ”»å‡»é“¾è·¯ï¼ˆJSONï¼Œå·²è„±æ•ï¼‰',
+  `key_params` text COLLATE utf8mb4_unicode_ci COMMENT 'å…³é”®å‚æ•°ï¼ˆJSONï¼Œå·²è„±æ•ï¼‰',
+  `success_evidence` text COLLATE utf8mb4_unicode_ci COMMENT 'æˆåŠŸè¯æ®ï¼ˆå·²è„±æ•ï¼‰',
+  `ai_analysis_result` text COLLATE utf8mb4_unicode_ci COMMENT 'AI åˆ†æžç»“è®ºæ‘˜è¦',
+  `expert_confirmation` tinyint NOT NULL DEFAULT '0' COMMENT 'ä¸“å®¶æ˜¯å¦ç¡®è®¤ï¼š1 æ˜¯ / 0 å¦',
+  `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending' COMMENT 'å®¡æ ¸çŠ¶æ€ï¼špending/approved/rejected',
+  `reject_reason` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ‹’ç»åŽŸå› ',
+  `qdrant_ingested` tinyint NOT NULL DEFAULT '0' COMMENT 'æ˜¯å¦å·²å…¥åº“çŸ¥è¯†åº“ï¼š1 æ˜¯ / 0 å¦',
+  `ingest_result` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'AI ä¸­å°å…¥åº“å›žæ‰§ï¼ˆchunk æ•°/é›†åˆåï¼‰',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT NULL COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_kc_user_id` (`user_id`),
+  KEY `idx_kc_vuln_type` (`vuln_type`),
+  KEY `idx_kc_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='çŸ¥è¯†è´¡çŒ®æ¡ˆä¾‹è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `operation_log`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `operation_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ“ä½œç”¨æˆ· ID',
+  `username` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ“ä½œç”¨æˆ·å',
+  `ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ¥æº IP',
+  `method` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'HTTP æ–¹æ³•',
+  `path` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è¯·æ±‚è·¯å¾„',
+  `params` text COLLATE utf8mb4_unicode_ci COMMENT 'è¯·æ±‚å‚æ•°',
+  `result` text COLLATE utf8mb4_unicode_ci COMMENT 'è¿”å›žç»“æžœæ‘˜è¦',
+  `operation` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ“ä½œç±»åž‹',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_oplog_user` (`user_id`),
+  KEY `idx_oplog_time` (`create_time`)
+) ENGINE=InnoDB AUTO_INCREMENT=26 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æ“ä½œæ—¥å¿—è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `orders`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `orders` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `out_trade_no` varchar(64) NOT NULL COMMENT 'å•†æˆ·è®¢å•å·(å¹³å°ç”Ÿæˆ)',
+  `user_id` bigint NOT NULL,
+  `channel` varchar(16) NOT NULL COMMENT 'wechat/alipay/mock',
+  `amount` decimal(12,2) NOT NULL COMMENT 'å……å€¼é‡‘é¢(å…ƒ)',
+  `credits` decimal(14,4) NOT NULL COMMENT 'åˆ°è´¦ç§¯åˆ†(amount Ã— æ±‡çŽ‡)',
+  `status` varchar(16) NOT NULL DEFAULT 'created' COMMENT 'created/paid/failed/refunded/closed',
+  `payment_time` datetime DEFAULT NULL COMMENT 'æ”¯ä»˜å®Œæˆæ—¶é—´(å›žè°ƒå†™å…¥)',
+  `channel_trade_no` varchar(64) NOT NULL DEFAULT '' COMMENT 'æ¸ é“æµæ°´å·(å›žè°ƒå†™å…¥)',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_orders_out_trade_no` (`out_trade_no`),
+  KEY `idx_orders_user` (`user_id`,`create_time`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='å……å€¼è®¢å•';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `permission`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `permission` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `perm_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æƒé™åç§°',
+  `perm_code` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æƒé™ç¼–ç ',
+  `perm_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æƒé™ç±»åž‹ï¼šmenu/button/api',
+  `parent_id` bigint DEFAULT NULL COMMENT 'çˆ¶æƒé™ ID',
+  `path` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æŽ¥å£è·¯å¾„',
+  `method` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'HTTP æ–¹æ³•',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_permission_code` (`perm_code`)
+) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æƒé™è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `report_template`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `report_template` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `template_name` varchar(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'æ¨¡æ¿åç§°',
+  `css_style` longtext COLLATE utf8mb4_unicode_ci COMMENT 'æ¨¡æ¿ CSS æ ·å¼',
+  `is_default` tinyint NOT NULL DEFAULT '0' COMMENT 'æ˜¯å¦é»˜è®¤æ¨¡æ¿ï¼š0/1',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æŠ¥å‘Šæ¨¡æ¿è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `role`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `role` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `role_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'è§’è‰²åç§°',
+  `role_code` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'è§’è‰²ç¼–ç ',
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æè¿°',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_code` (`role_code`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='è§’è‰²è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `role_permission`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `role_permission` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `role_id` bigint NOT NULL COMMENT 'è§’è‰² ID',
+  `permission_id` bigint NOT NULL COMMENT 'æƒé™ ID',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_permission` (`role_id`,`permission_id`),
+  KEY `idx_role_permission_perm` (`permission_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=63 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='è§’è‰²-æƒé™å…³è”è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `scan_report`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `scan_report` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `report_name` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æŠ¥å‘Šåç§°',
+  `task_id` bigint DEFAULT NULL COMMENT 'å…³è”ä»»åŠ¡ ID',
+  `report_content` longtext COLLATE utf8mb4_unicode_ci COMMENT 'æŠ¥å‘Šå†…å®¹ï¼ˆHTMLï¼‰',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žç”¨æˆ·',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_report_task` (`task_id`),
+  KEY `idx_report_user` (`user_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æ‰«ææŠ¥å‘Šè¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `scan_task`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `scan_task` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `task_name` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ä»»åŠ¡åç§°',
+  `target` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ‰«æç›®æ ‡',
+  `scan_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ‰«æç±»åž‹',
+  `status` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ä»»åŠ¡çŠ¶æ€ï¼ˆTaskStatus codeï¼‰',
+  `progress` int DEFAULT NULL COMMENT 'è¿›åº¦ 0-100',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žç”¨æˆ·',
+  `error_msg` text COLLATE utf8mb4_unicode_ci COMMENT 'é”™è¯¯ä¿¡æ¯',
+  `options` text COLLATE utf8mb4_unicode_ci COMMENT 'æ‰«æé€‰é¡¹ï¼ˆJSON å­—ç¬¦ä¸²ï¼‰',
+  `result_json` longtext COLLATE utf8mb4_unicode_ci COMMENT 'æ‰«æç»“æžœï¼ˆJSON å­—ç¬¦ä¸²ï¼‰',
+  `auto_report` tinyint(1) DEFAULT NULL COMMENT 'æ˜¯å¦è‡ªåŠ¨ç”ŸæˆæŠ¥å‘Šï¼š0/1',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_scan_task_user` (`user_id`),
+  KEY `idx_scan_task_status` (`status`)
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æ‰«æä»»åŠ¡è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `token_usage`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `token_usage` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `provider` varchar(32) NOT NULL DEFAULT '' COMMENT 'æä¾›æ–¹',
+  `model` varchar(64) NOT NULL COMMENT 'æ¨¡åž‹æ ‡è¯†',
+  `endpoint` varchar(64) NOT NULL DEFAULT '' COMMENT 'AI æŽ¥å£è·¯å¾„, å¦‚ /api/v1/chat',
+  `input_tokens` int NOT NULL DEFAULT '0',
+  `output_tokens` int NOT NULL DEFAULT '0',
+  `cost` decimal(12,4) NOT NULL DEFAULT '0.0000' COMMENT 'æœ¬æ¬¡æ¶ˆè€—ç§¯åˆ†(å‘åŽå…¼å®¹å­—æ®µ)',
+  `credits` decimal(12,4) NOT NULL DEFAULT '0.0000' COMMENT 'æœ¬æ¬¡å®žé™…æ‰£å‡ç§¯åˆ†',
+  `duration_ms` int NOT NULL DEFAULT '0' COMMENT 'AI è°ƒç”¨è€—æ—¶(æ¯«ç§’)',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_token_usage_user_time` (`user_id`,`create_time`),
+  KEY `idx_token_usage_model` (`model`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='AI Token ç”¨é‡ä¸Žè®¡è´¹æµæ°´';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `user_account`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_account` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `username` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'ç”¨æˆ·å',
+  `password` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'BCrypt å¯†ç æ‘˜è¦',
+  `role` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è§’è‰²ï¼ˆæ—§å­—æ®µï¼Œä¿ç•™ä¸ç”¨ï¼Œå®žé™…ä»¥ user_role ä¸ºå‡†ï¼‰',
+  `refresh_token` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'åˆ·æ–°ä»¤ç‰Œ',
+  `last_login_ip` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æœ€åŽç™»å½• IP',
+  `device_code` varchar(128) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'ç»‘å®šè®¾å¤‡ç ',
+  `last_login_time` datetime DEFAULT NULL COMMENT 'æœ€åŽç™»å½•æ—¶é—´',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT 'çŠ¶æ€ï¼š1 æ­£å¸¸ / 0 ç¦ç”¨',
+  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT 'é€»è¾‘åˆ é™¤ï¼š0 æœªåˆ é™¤ / 1 å·²åˆ é™¤',
+  `must_change_password` tinyint NOT NULL DEFAULT '0' COMMENT '1 é¦–æ¬¡ç™»å½•/è¢«é‡ç½®å¯†ç åŽéœ€å¼ºåˆ¶ä¿®æ”¹å¯†ç ï¼›0 æ­£å¸¸',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_account_username` (`username`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ç”¨æˆ·è´¦æˆ·è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `user_role`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_role` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `user_id` bigint NOT NULL COMMENT 'ç”¨æˆ· ID',
+  `role_id` bigint NOT NULL COMMENT 'è§’è‰² ID',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_role` (`user_id`,`role_id`),
+  KEY `idx_user_role_role` (`role_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='ç”¨æˆ·-è§’è‰²å…³è”è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `user_wallet`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `user_wallet` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `balance` decimal(14,4) NOT NULL DEFAULT '0.0000' COMMENT 'ç§¯åˆ†ä½™é¢',
+  `total_charged` decimal(14,4) NOT NULL DEFAULT '0.0000' COMMENT 'ç´¯è®¡å……å€¼/èµ é€',
+  `total_consumed` decimal(14,4) NOT NULL DEFAULT '0.0000' COMMENT 'ç´¯è®¡æ¶ˆè´¹',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_wallet_user` (`user_id`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='ç”¨æˆ·ç§¯åˆ†é’±åŒ…';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `vuln_evidence`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `vuln_evidence` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `vuln_id` bigint NOT NULL COMMENT 'å…³è”æ¼æ´ž ID',
+  `evidence_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'è¯æ®ç±»åž‹ï¼šrequest/response/log/JS_ANALYSIS ç­‰',
+  `content` longtext COLLATE utf8mb4_unicode_ci COMMENT 'è¯æ®å†…å®¹',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_vuln_evidence_vuln` (`vuln_id`),
+  KEY `idx_vuln_evidence_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æ¼æ´žè¯æ®è¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `vulnerability`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `vulnerability` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'ä¸»é”®',
+  `vuln_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'æ¼æ´žåç§°',
+  `level` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'å±é™©ç­‰çº§ï¼šcritical/high/medium/low/info',
+  `status` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'å¤„ç†çŠ¶æ€',
+  `asset_id` bigint DEFAULT NULL COMMENT 'å…³è”èµ„äº§ ID',
+  `description` text COLLATE utf8mb4_unicode_ci COMMENT 'æ¼æ´žæè¿°',
+  `evidence` text COLLATE utf8mb4_unicode_ci COMMENT 'æ¼æ´žè¯æ®',
+  `fix_suggestion` text COLLATE utf8mb4_unicode_ci COMMENT 'ä¿®å¤å»ºè®®',
+  `user_id` bigint DEFAULT NULL COMMENT 'æ‰€å±žç”¨æˆ·',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'åˆ›å»ºæ—¶é—´',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'æ›´æ–°æ—¶é—´',
+  PRIMARY KEY (`id`),
+  KEY `idx_vuln_asset` (`asset_id`),
+  KEY `idx_vuln_user` (`user_id`),
+  KEY `idx_vuln_level` (`level`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='æ¼æ´žè¡¨';
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `wallet_transaction`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `wallet_transaction` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `type` varchar(16) NOT NULL COMMENT 'recharge/consume/refund/grant',
+  `amount` decimal(14,4) NOT NULL COMMENT 'å˜åŠ¨ç§¯åˆ†(æ­£è´Ÿå·è¡¨ç¤ºæ–¹å‘)',
+  `balance_after` decimal(14,4) NOT NULL COMMENT 'å˜åŠ¨åŽä½™é¢',
+  `ref_type` varchar(24) NOT NULL DEFAULT '' COMMENT 'å…³è”å¯¹è±¡: order/ai_call/system',
+  `ref_id` varchar(64) NOT NULL DEFAULT '' COMMENT 'å…³è”å•å·/æµæ°´ID',
+  `remark` varchar(255) NOT NULL DEFAULT '',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_wallet_txn_user_time` (`user_id`,`create_time`)
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='é’±åŒ…äº¤æ˜“æµæ°´';
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
--- ---------------- 漏洞表 ----------------
-CREATE TABLE IF NOT EXISTS vulnerability (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    vuln_name      VARCHAR(255) DEFAULT NULL            COMMENT '漏洞名称',
-    level          VARCHAR(16)  DEFAULT NULL            COMMENT '危险等级：critical/high/medium/low/info',
-    status         VARCHAR(32)  DEFAULT NULL            COMMENT '处理状态',
-    asset_id       BIGINT       DEFAULT NULL            COMMENT '关联资产 ID',
-    description    TEXT         DEFAULT NULL            COMMENT '漏洞描述',
-    evidence       TEXT         DEFAULT NULL            COMMENT '漏洞证据',
-    fix_suggestion TEXT         DEFAULT NULL            COMMENT '修复建议',
-    user_id        BIGINT       DEFAULT NULL            COMMENT '所属用户',
-    create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (id),
-    KEY idx_vuln_asset (asset_id),
-    KEY idx_vuln_user (user_id),
-    KEY idx_vuln_level (level)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '漏洞表';
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- ---------------- 漏洞证据表 ----------------
-CREATE TABLE IF NOT EXISTS vuln_evidence (
-    id           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
-    vuln_id      BIGINT   NOT NULL COMMENT '关联漏洞 ID',
-    evidence_type VARCHAR(32) DEFAULT NULL COMMENT '证据类型：request/response/log/JS_ANALYSIS 等',
-    content      LONGTEXT DEFAULT NULL COMMENT '证据内容',
-    create_time  DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    KEY idx_vuln_evidence_vuln (vuln_id),
-    KEY idx_vuln_evidence_time (create_time)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '漏洞证据表';
 
--- ---------------- 扫描报告表 ----------------
-CREATE TABLE IF NOT EXISTS scan_report (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    report_name    VARCHAR(128) DEFAULT NULL            COMMENT '报告名称',
-    task_id        BIGINT       DEFAULT NULL            COMMENT '关联任务 ID',
-    report_content LONGTEXT     DEFAULT NULL            COMMENT '报告内容（HTML）',
-    user_id        BIGINT       DEFAULT NULL            COMMENT '所属用户',
-    create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    KEY idx_report_task (task_id),
-    KEY idx_report_user (user_id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '扫描报告表';
+-- ==================== 种子数据 ====================
 
--- ---------------- 报告模板表 ----------------
-CREATE TABLE IF NOT EXISTS report_template (
-    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    template_name VARCHAR(128) NOT NULL                COMMENT '模板名称',
-    css_style     LONGTEXT     DEFAULT NULL            COMMENT '模板 CSS 样式',
-    is_default    TINYINT      NOT NULL DEFAULT 0      COMMENT '是否默认模板：0/1',
-    create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (id)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '报告模板表';
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- ---------------- AI 规则模板表 ----------------
--- 模块九：AI 生成/人工录入的检测规则草案，status=enabled 时对扫描引擎可见
-CREATE TABLE IF NOT EXISTS ai_rule_template (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    rule_name      VARCHAR(128) NOT NULL                COMMENT '规则名称（英文短横线命名）',
-    rule_type      VARCHAR(16)  NOT NULL DEFAULT 'regex' COMMENT '规则类型：regex|ast|semantic',
-    rule_content   LONGTEXT     NOT NULL                COMMENT '规则内容（JSON：pattern/flags/target 等）',
-    explanation    VARCHAR(2000) DEFAULT NULL           COMMENT '规则说明',
-    target_type    VARCHAR(64)  DEFAULT NULL            COMMENT '作用目标：body/header/url/js/config',
-    source         VARCHAR(16)  NOT NULL DEFAULT 'ai'   COMMENT '来源：ai=AI 生成，manual=人工录入',
-    status         VARCHAR(16)  NOT NULL DEFAULT 'draft' COMMENT '状态：draft=草稿，enabled=已启用（引擎可见），disabled=停用',
-    sync_time      DATETIME     DEFAULT NULL            COMMENT '最近一次同步/启用时间（引擎同步通道预留）',
-    created_by     BIGINT       NOT NULL                COMMENT '创建人用户 ID',
-    create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_ai_rule_name (rule_name),
-    KEY idx_ai_rule_status (status),
-    KEY idx_ai_rule_creator (created_by)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'AI 规则模板表';
+LOCK TABLES `role` WRITE;
+/*!40000 ALTER TABLE `role` DISABLE KEYS */;
+INSERT INTO `role` (`id`, `role_name`, `role_code`, `description`, `create_time`) VALUES (1,'管理员','ADMIN','系统管理员','2026-10-08 22:37:11');
+INSERT INTO `role` (`id`, `role_name`, `role_code`, `description`, `create_time`) VALUES (2,'普通用户','USER','普通用户','2026-10-08 22:37:11');
+/*!40000 ALTER TABLE `role` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
--- ---------------- 操作日志表 ----------------
-CREATE TABLE IF NOT EXISTS operation_log (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id     BIGINT       DEFAULT NULL            COMMENT '操作用户 ID',
-    username    VARCHAR(64)  DEFAULT NULL            COMMENT '操作用户名',
-    ip          VARCHAR(64)  DEFAULT NULL            COMMENT '来源 IP',
-    method      VARCHAR(16)  DEFAULT NULL            COMMENT 'HTTP 方法',
-    path        VARCHAR(255) DEFAULT NULL            COMMENT '请求路径',
-    params      TEXT         DEFAULT NULL            COMMENT '请求参数',
-    result      TEXT         DEFAULT NULL            COMMENT '返回结果摘要',
-    operation   VARCHAR(64)  DEFAULT NULL            COMMENT '操作类型',
-    create_time DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    PRIMARY KEY (id),
-    KEY idx_oplog_user (user_id),
-    KEY idx_oplog_time (create_time)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '操作日志表';
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- ---------------- 人工研判记录表（模块二：人工研判信号化） ----------------
--- attack_chain / key_params / key_evidence / ai_signal 均为 JSON 文本列；
--- ai_signal 由后端异步调用 AI 中台 /api/v1/convert-expert-signal 生成后回写。
-CREATE TABLE IF NOT EXISTS expert_analysis (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id        BIGINT       NOT NULL                COMMENT '归属用户 ID',
-    vuln_id        BIGINT       DEFAULT NULL            COMMENT '关联漏洞 ID（可选，用于漏洞详情页展示）',
-    vuln_type      VARCHAR(100) NOT NULL                COMMENT '漏洞类型（idor/privilege_escalation/logic_bypass...）',
-    target_url     VARCHAR(512) DEFAULT NULL            COMMENT '脱敏后的目标路径',
-    attack_chain   TEXT         NOT NULL                COMMENT '攻击链路（JSON 数组：step/action/result）',
-    key_params     TEXT         DEFAULT NULL            COMMENT '关键参数标注（JSON 数组：name/type/risk）',
-    key_evidence   TEXT         DEFAULT NULL            COMMENT '关键证据（JSON 数组：type/description）',
-    conclusion     VARCHAR(50)  NOT NULL                COMMENT '结论：confirmed/suspected/false_positive',
-    expert_notes   TEXT         DEFAULT NULL            COMMENT '人工补充说明',
-    ai_signal      TEXT         DEFAULT NULL            COMMENT 'AI 训练信号（convert-expert-signal 回写）',
-    create_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time    DATETIME     DEFAULT NULL            COMMENT '更新时间',
-    PRIMARY KEY (id),
-    KEY idx_user_id (user_id),
-    KEY idx_vuln_id (vuln_id),
-    KEY idx_vuln_type (vuln_type),
-    KEY idx_conclusion (conclusion)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '人工研判记录表';
 
--- ---------------- 知识贡献案例表（模块五：自进化知识库） ----------------
--- 提交时后端强制脱敏（Anonymizer + 残留复查），管理员审核通过后
--- 异步上传 AI 中台 /api/v1/ingest-contribution 入库 Qdrant。
-CREATE TABLE IF NOT EXISTS knowledge_contribution (
-    id                  BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id             BIGINT       NOT NULL                COMMENT '归属用户 ID',
-    vuln_type           VARCHAR(100) NOT NULL                COMMENT '漏洞类型',
-    target_type         VARCHAR(64)  DEFAULT NULL            COMMENT '目标系统类型（如 电商系统）',
-    attack_chain        TEXT         DEFAULT NULL            COMMENT '攻击链路（JSON，已脱敏）',
-    key_params          TEXT         DEFAULT NULL            COMMENT '关键参数（JSON，已脱敏）',
-    success_evidence    TEXT         DEFAULT NULL            COMMENT '成功证据（已脱敏）',
-    ai_analysis_result  TEXT         DEFAULT NULL            COMMENT 'AI 分析结论摘要',
-    expert_confirmation TINYINT      NOT NULL DEFAULT 0      COMMENT '专家是否确认：1 是 / 0 否',
-    status              VARCHAR(16)  NOT NULL DEFAULT 'pending' COMMENT '审核状态：pending/approved/rejected',
-    reject_reason       VARCHAR(512) DEFAULT NULL            COMMENT '拒绝原因',
-    qdrant_ingested     TINYINT      NOT NULL DEFAULT 0      COMMENT '是否已入库知识库：1 是 / 0 否',
-    ingest_result       VARCHAR(512) DEFAULT NULL            COMMENT 'AI 中台入库回执（chunk 数/集合名）',
-    create_time         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    update_time         DATETIME     DEFAULT NULL            COMMENT '更新时间',
-    PRIMARY KEY (id),
-    KEY idx_kc_user_id (user_id),
-    KEY idx_kc_vuln_type (vuln_type),
-    KEY idx_kc_status (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '知识贡献案例表';
 
--- =============================================================
--- 默认数据：角色、权限、默认报告模板
--- 管理员账户由 mysql-init/90-admin-user.sh 创建（初始密码由部署脚本
--- 通过 ADMIN_PASSWORD_HASH 环境变量随机注入，避免硬编码固定密码；
--- 管理员首次登录会被强制要求修改密码，见 must_change_password 字段）
--- =============================================================
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
-INSERT INTO role (id, role_name, role_code, description) VALUES
-    (1, '系统管理员', 'ADMIN', '拥有系统全部权限'),
-    (2, '普通用户',   'USER',  '仅拥有业务操作权限')
-ON DUPLICATE KEY UPDATE role_name = VALUES(role_name);
+LOCK TABLES `permission` WRITE;
+/*!40000 ALTER TABLE `permission` DISABLE KEYS */;
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (1,'资产查看','asset:read','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (2,'资产管理','asset:write','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (3,'任务查看','task:read','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (4,'任务管理','task:write','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (5,'漏洞查看','vuln:read','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (6,'漏洞管理','vuln:write','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (7,'报告查看','report:read','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (8,'报告管理','report:write','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (9,'用户管理','system:user:manage','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (10,'日志查看','log:read','api',NULL,NULL,NULL,'2026-10-08 22:37:11');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (11,'资产列表','asset:list','api',NULL,NULL,NULL,'2026-10-09 00:14:30');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (12,'资产新增','asset:add','api',NULL,NULL,NULL,'2026-10-09 00:14:30');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (13,'资产编辑','asset:edit','api',NULL,NULL,NULL,'2026-10-09 00:14:30');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (14,'资产删除','asset:delete','api',NULL,NULL,NULL,'2026-10-09 00:14:30');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (15,'漏洞列表','vuln:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (16,'漏洞新增','vuln:add','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (17,'漏洞编辑','vuln:edit','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (18,'漏洞删除','vuln:delete','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (19,'漏洞状态','vuln:status','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (20,'报告列表','report:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (21,'报告删除','report:delete','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (22,'报告模板','report:template','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (23,'用户列表','user:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (24,'用户详情','user:info','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (25,'用户删除','user:delete','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (26,'用户状态','user:status','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (27,'重置密码','user:resetPassword','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (28,'角色列表','role:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (29,'角色新增','role:add','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (30,'角色编辑','role:update','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (31,'角色删除','role:delete','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (32,'角色分配权限','role:assignPermission','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (33,'角色分配用户','role:assignUser','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (34,'权限列表','permission:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (35,'权限新增','permission:add','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (36,'权限编辑','permission:update','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (37,'权限删除','permission:delete','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (38,'日志列表','log:list','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (39,'日志详情','log:detail','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+INSERT INTO `permission` (`id`, `perm_name`, `perm_code`, `perm_type`, `parent_id`, `path`, `method`, `create_time`) VALUES (40,'缓存刷新','cache:refresh','api',NULL,NULL,NULL,'2026-10-09 00:48:47');
+/*!40000 ALTER TABLE `permission` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
-INSERT INTO permission (id, perm_name, perm_code, perm_type) VALUES
-    (1,  '资产查看',   'asset:read',        'api'),
-    (2,  '资产管理',   'asset:write',       'api'),
-    (3,  '任务查看',   'task:read',         'api'),
-    (4,  '任务管理',   'task:write',        'api'),
-    (5,  '漏洞查看',   'vuln:read',         'api'),
-    (6,  '漏洞管理',   'vuln:write',        'api'),
-    (7,  '报告查看',   'report:read',       'api'),
-    (8,  '报告管理',   'report:write',      'api'),
-    (9,  '用户管理',   'system:user:manage','api'),
-    (10, '日志查看',   'log:read',          'api')
-ON DUPLICATE KEY UPDATE perm_name = VALUES(perm_name);
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- 管理员授予全部权限
-INSERT INTO role_permission (role_id, permission_id)
-SELECT 1, id FROM permission
-ON DUPLICATE KEY UPDATE permission_id = VALUES(permission_id);
 
--- 普通用户授予业务权限（不含用户管理）
-INSERT INTO role_permission (role_id, permission_id)
-SELECT 2, id FROM permission WHERE perm_code <> 'system:user:manage'
-ON DUPLICATE KEY UPDATE permission_id = VALUES(permission_id);
 
--- 默认报告模板
-INSERT INTO report_template (id, template_name, css_style, is_default)
-VALUES (1, '默认模板',
-        'body{font-family:Microsoft YaHei,Arial,sans-serif;margin:40px;} h1{color:#1a3c6e;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #ccc;padding:8px;} th{background:#f2f5f9;} .critical{color:#c0392b;font-weight:bold;} .high{color:#e67e22;font-weight:bold;} .medium{color:#f1c40f;} .low{color:#27ae60;}',
-        1)
-ON DUPLICATE KEY UPDATE template_name = VALUES(template_name);
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- =============================================================
--- V6：AI SaaS 商业化体系（模型目录 / Token 计费 / 钱包 / 流水 / 订单）
--- 与 migration/V6__ai_saas_billing.sql 保持一致（全新部署由此文件承载）
--- =============================================================
-CREATE TABLE IF NOT EXISTS ai_models (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    provider    VARCHAR(32)  NOT NULL COMMENT '提供方: openai/deepseek/qwen/claude/local',
-    model       VARCHAR(64)  NOT NULL COMMENT '模型标识, 如 deepseek-chat',
-    display_name VARCHAR(64) NOT NULL DEFAULT '' COMMENT '前端展示名',
-    price       DECIMAL(10,4) NOT NULL DEFAULT 0 COMMENT '单价: 积分/千token(输入+输出合计)',
-    status      VARCHAR(16)  NOT NULL DEFAULT 'enabled' COMMENT 'enabled/disabled',
-    description VARCHAR(255) NOT NULL DEFAULT '' COMMENT '能力说明(供前端展示)',
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_ai_models_model (model)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI 模型目录与计费单价';
+LOCK TABLES `role_permission` WRITE;
+/*!40000 ALTER TABLE `role_permission` DISABLE KEYS */;
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (1,1,1,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (2,1,2,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (3,1,10,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (4,1,7,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (5,1,8,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (6,1,9,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (7,1,3,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (8,1,4,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (9,1,5,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (10,1,6,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (16,2,1,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (17,2,2,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (18,2,10,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (19,2,7,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (20,2,8,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (21,2,3,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (22,2,4,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (23,2,5,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (24,2,6,'2026-10-08 22:37:11');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (25,1,12,'2026-10-09 00:14:40');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (26,1,14,'2026-10-09 00:14:40');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (27,1,13,'2026-10-09 00:14:40');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (28,1,11,'2026-10-09 00:14:40');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (32,1,40,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (33,1,39,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (34,1,38,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (35,1,35,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (36,1,37,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (37,1,34,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (38,1,36,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (39,1,21,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (40,1,20,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (41,1,22,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (42,1,29,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (43,1,32,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (44,1,33,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (45,1,31,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (46,1,28,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (47,1,30,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (48,1,25,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (49,1,24,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (50,1,23,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (51,1,27,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (52,1,26,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (53,1,16,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (54,1,18,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (55,1,17,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (56,1,15,'2026-10-09 00:48:53');
+INSERT INTO `role_permission` (`id`, `role_id`, `permission_id`, `create_time`) VALUES (57,1,19,'2026-10-09 00:48:53');
+/*!40000 ALTER TABLE `role_permission` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
-CREATE TABLE IF NOT EXISTS token_usage (
-    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id       BIGINT       NOT NULL,
-    provider      VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '提供方',
-    model         VARCHAR(64)  NOT NULL COMMENT '模型标识',
-    endpoint      VARCHAR(64)  NOT NULL DEFAULT '' COMMENT 'AI 接口路径, 如 /api/v1/chat',
-    input_tokens  INT NOT NULL DEFAULT 0,
-    output_tokens INT NOT NULL DEFAULT 0,
-    cost          DECIMAL(12,4) NOT NULL DEFAULT 0 COMMENT '本次消耗积分(向后兼容字段)',
-    credits       DECIMAL(12,4) NOT NULL DEFAULT 0 COMMENT '本次实际扣减积分',
-    duration_ms   INT NOT NULL DEFAULT 0 COMMENT 'AI 调用耗时(毫秒)',
-    create_time   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_token_usage_user_time (user_id, create_time),
-    KEY idx_token_usage_model (model)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI Token 用量与计费流水';
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
-CREATE TABLE IF NOT EXISTS user_wallet (
-    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id     BIGINT NOT NULL,
-    balance     DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '积分余额',
-    total_charged DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '累计充值/赠送',
-    total_consumed DECIMAL(14,4) NOT NULL DEFAULT 0 COMMENT '累计消费',
-    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_user_wallet_user (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户积分钱包';
 
-CREATE TABLE IF NOT EXISTS wallet_transaction (
-    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id       BIGINT NOT NULL,
-    type          VARCHAR(16) NOT NULL COMMENT 'recharge/consume/refund/grant',
-    amount        DECIMAL(14,4) NOT NULL COMMENT '变动积分(正负号表示方向)',
-    balance_after DECIMAL(14,4) NOT NULL COMMENT '变动后余额',
-    ref_type      VARCHAR(24) NOT NULL DEFAULT '' COMMENT '关联对象: order/ai_call/system',
-    ref_id        VARCHAR(64) NOT NULL DEFAULT '' COMMENT '关联单号/流水ID',
-    remark        VARCHAR(255) NOT NULL DEFAULT '',
-    create_time   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_wallet_txn_user_time (user_id, create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='钱包交易流水';
 
-CREATE TABLE IF NOT EXISTS orders (
-    id           BIGINT AUTO_INCREMENT PRIMARY KEY,
-    out_trade_no VARCHAR(64)  NOT NULL COMMENT '商户订单号(平台生成)',
-    user_id      BIGINT       NOT NULL,
-    channel      VARCHAR(16)  NOT NULL COMMENT 'wechat/alipay/mock',
-    amount       DECIMAL(12,2) NOT NULL COMMENT '充值金额(元)',
-    credits      DECIMAL(14,4) NOT NULL COMMENT '到账积分(amount × 汇率)',
-    status       VARCHAR(16)  NOT NULL DEFAULT 'created' COMMENT 'created/paid/failed/refunded/closed',
-    payment_time DATETIME     NULL COMMENT '支付完成时间(回调写入)',
-    channel_trade_no VARCHAR(64) NOT NULL DEFAULT '' COMMENT '渠道流水号(回调写入)',
-    create_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    update_time  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_orders_out_trade_no (out_trade_no),
-    KEY idx_orders_user (user_id, create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='充值订单';
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- 内置模型目录种子（价格单位：积分/千token，可经管理端调整）
-INSERT INTO ai_models (provider, model, display_name, price, status, description) VALUES
-    ('deepseek', 'deepseek-chat',   'DeepSeek Chat',      1.0000, 'enabled', '高性价比通用对话与代码分析'),
-    ('qwen',     'qwen-plus',       '通义千问 Qwen-Plus', 2.0000, 'enabled', '阿里云通义千问，中文安全知识覆盖好'),
-    ('openai',   'gpt-4o-mini',     'GPT-4o mini',        3.0000, 'enabled', 'OpenAI 轻量旗舰，综合能力强'),
-    ('claude',   'claude-3-5-sonnet','Claude 3.5 Sonnet', 8.0000, 'enabled', 'Anthropic 长文本代码审计'),
-    ('local',    'local-llm',       '本地模型 (Ollama)',  0.0000, 'enabled', '私有化部署，零积分消耗')
-ON DUPLICATE KEY UPDATE display_name = VALUES(display_name);
+LOCK TABLES `user_account` WRITE;
+/*!40000 ALTER TABLE `user_account` DISABLE KEYS */;
+INSERT INTO `user_account` (`id`, `username`, `password`, `role`, `refresh_token`, `last_login_ip`, `device_code`, `last_login_time`, `status`, `deleted`, `must_change_password`, `create_time`) VALUES (1,'admin','$2a$10$TTn9g1L4unM9dMceI7E/fOidJPYQDZi15N1MPTRw.Q9qt.nkQcKIS','ADMIN',NULL,'39.152.149.41','Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:157.0) Gecko/20100101 Firefox/157.0','2026-10-09 22:25:26',1,0,0,'2026-10-08 22:37:12');
+/*!40000 ALTER TABLE `user_account` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
--- 新用户注册即送体验积分（运营可调；钱包行在首次 AI 调用/充值时懒创建，
--- 此处为已存在用户补充历史钱包，新用户由 WalletService 懒创建并赠送）
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
