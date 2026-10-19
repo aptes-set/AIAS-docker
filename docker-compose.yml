@@ -31,6 +31,13 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=96M
+      - --performance-schema=OFF
+      - --max-connections=50
+      - --innodb-log-buffer-size=8M
+      - --innodb-flush-log-at-trx-commit=2
+    mem_limit: 600m
+    memswap_limit: 600m
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -125,6 +132,10 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       # AI 中台地址（AI 未启用时代理接口返回友好错误，不影响其他功能）
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
+      AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      # JVM 调优：2 核 3.5G 环境显式限制堆，避免 MaxRAMPercentage 在无限制容器下按宿主机算
+      JAVA_OPTS: "-Xms192m -Xmx320m -XX:MaxMetaspaceSize=128m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
       # 仅绑定本机回环：供外部 Prometheus 抓取 /actuator/prometheus 及本机调试
       - "127.0.0.1:8080:8080"
@@ -146,6 +157,8 @@ services:
       start_period: 90s
     networks:
       - sentinel-net
+    mem_limit: 480m
+    memswap_limit: 480m
 
   # ---------------- 扫描引擎 Python ----------------
   engine:
@@ -225,6 +238,11 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      OPENAI_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
       LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
       # Qdrant 向量库（compose 内网互通；AI 服务连接失败自动降级进程内索引）
@@ -236,6 +254,9 @@ services:
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-3600}
       # 知识库目录（镜像内预置示例文档；扩展见 ai-platform/knowledge/README.md）
       KNOWLEDGE_DIR: knowledge
+      # Agent 调 backend REST 接口（爬虫等）的内网地址
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
       # 并发限制（LLM 调用信号量）
       ANALYZE_CONCURRENCY: ${ANALYZE_CONCURRENCY:-4}
       CHAT_CONCURRENCY: ${CHAT_CONCURRENCY:-8}
@@ -246,6 +267,9 @@ services:
         condition: service_started
     networks:
       - sentinel-net
+    mem_limit: 550m
+    memswap_limit: 550m
+    shm_size: 256m
 
   # ---------------- 前端 Nginx ----------------
   frontend:
