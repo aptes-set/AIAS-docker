@@ -962,3 +962,110 @@ CALL __v8_add_ck_ck_task_asset_real();
 DROP PROCEDURE __v8_add_ck_ck_task_asset_real;
 
 -- 重建完成：2026-10-24
+
+
+-- ============================================================
+-- 2026-10-25 补丁：补全 5 张缺失表 + user_role 种子
+-- 原因：CrawlTaskMapper / AiSessionMapper / UserAiConfigMapper 引用了这些表
+-- 原 init.sql 未包含，导致登录后页面 500
+-- ============================================================
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `crawl_task` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `scan_task_id` bigint DEFAULT NULL COMMENT '关联扫描任务ID',
+  `task_name` varchar(128) DEFAULT NULL COMMENT '任务名称',
+  `seed_url` varchar(512) DEFAULT NULL COMMENT '种子URL',
+  `target_domain` varchar(255) DEFAULT NULL COMMENT '目标域名',
+  `max_depth` int DEFAULT NULL COMMENT '最大深度',
+  `max_urls` int DEFAULT NULL COMMENT '最大URL数',
+  `status` varchar(32) DEFAULT NULL COMMENT '状态',
+  `crawled_urls` int DEFAULT NULL COMMENT '已爬URL数',
+  `api_count` int DEFAULT NULL COMMENT 'API数',
+  `js_count` int DEFAULT NULL COMMENT 'JS数',
+  `sensitive_count` int DEFAULT NULL COMMENT '敏感信息数',
+  `elapsed_seconds` decimal(10,3) DEFAULT NULL COMMENT '耗时(秒)',
+  `user_id` bigint DEFAULT NULL COMMENT '用户ID',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `finish_time` datetime DEFAULT NULL COMMENT '完成时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_crawl_task_user` (`user_id`),
+  KEY `idx_crawl_task_scan` (`scan_task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='爬虫任务表';
+
+CREATE TABLE IF NOT EXISTS `crawl_page` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `crawl_task_id` bigint DEFAULT NULL COMMENT '爬虫任务ID',
+  `url` varchar(1024) DEFAULT NULL COMMENT '页面URL',
+  `depth` int DEFAULT NULL COMMENT '深度',
+  `status` int DEFAULT NULL COMMENT 'HTTP状态',
+  `content_type` varchar(128) DEFAULT NULL COMMENT '内容类型',
+  `content_length` int DEFAULT NULL COMMENT '内容长度',
+  `title` varchar(512) DEFAULT NULL COMMENT '标题',
+  `elapsed` decimal(10,3) DEFAULT NULL COMMENT '耗时',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_crawl_page_task` (`crawl_task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='爬虫页面表';
+
+CREATE TABLE IF NOT EXISTS `crawl_finding` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `crawl_task_id` bigint DEFAULT NULL COMMENT '爬虫任务ID',
+  `finding_type` varchar(64) DEFAULT NULL COMMENT '发现类型',
+  `value` varchar(1024) DEFAULT NULL COMMENT '发现值',
+  `source_url` varchar(1024) DEFAULT NULL COMMENT '来源URL',
+  `risk_level` varchar(16) DEFAULT NULL COMMENT '风险等级',
+  `extra` text COMMENT '额外信息',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_crawl_finding_task` (`crawl_task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='爬虫发现表';
+
+CREATE TABLE IF NOT EXISTS `ai_session` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `session_id` varchar(128) NOT NULL COMMENT '会话ID',
+  `label` varchar(128) DEFAULT NULL COMMENT '标签',
+  `role_tag` varchar(64) DEFAULT NULL COMMENT '角色标签',
+  `encrypted_data` text COMMENT '加密数据',
+  `status` varchar(32) DEFAULT 'active' COMMENT '状态',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `expires_at` datetime DEFAULT NULL COMMENT '过期时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_session_user_sid` (`user_id`, `session_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI会话表';
+
+CREATE TABLE IF NOT EXISTS `user_ai_config` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `user_id` bigint NOT NULL COMMENT '用户ID',
+  `provider` varchar(32) NOT NULL COMMENT 'AI提供商',
+  `api_key_enc` varchar(1024) DEFAULT NULL COMMENT 'API Key（加密）',
+  `base_url` varchar(255) DEFAULT NULL COMMENT '接口地址',
+  `model` varchar(128) DEFAULT NULL COMMENT '模型',
+  `enabled` tinyint DEFAULT 1 COMMENT '启用',
+  `is_default` tinyint DEFAULT 0 COMMENT '默认',
+  `create_time` datetime DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_ai_provider` (`user_id`, `provider`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户AI配置表';
+
+-- 修复：原 init.sql 缺失 user_role 种子，导致重建后 admin 无角色 → 登录后所有接口 403
+INSERT IGNORE INTO `user_role` (`user_id`, `role_id`) VALUES (1, 1);
+
+-- ============================================================
+-- 2026-10-25 补丁：scan_task.asset_type 幂等补齐
+-- 原因：ScanTaskMapper 查询含 asset_type，旧建表缺该列 → 定时任务报 Unknown column
+-- 用 information_schema + PREPARE，可反复执行，docker compose down -v && up 后也生效
+-- ============================================================
+SET @col_exists = (SELECT COUNT(*) FROM information_schema.columns
+                   WHERE table_schema = DATABASE()
+                     AND table_name = 'scan_task'
+                     AND column_name = 'asset_type');
+SET @ddl = IF(@col_exists = 0,
+    'ALTER TABLE `scan_task` ADD COLUMN `asset_type` varchar(32) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT ''资产类型'' AFTER `auto_report`',
+    'SELECT 1');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
