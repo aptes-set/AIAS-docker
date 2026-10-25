@@ -36,8 +36,8 @@ services:
       - --max-connections=50
       - --innodb-log-buffer-size=8M
       - --innodb-flush-log-at-trx-commit=2
-    mem_limit: 600m
-    memswap_limit: 600m
+    mem_limit: 1024m
+    memswap_limit: 1024m
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -135,7 +135,7 @@ services:
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
       # JVM 调优：2 核 3.5G 环境显式限制堆，避免 MaxRAMPercentage 在无限制容器下按宿主机算
-      JAVA_OPTS: "-Xms192m -Xmx320m -XX:MaxMetaspaceSize=128m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
+      JAVA_OPTS: "-Xms256m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
       # 仅绑定本机回环：供外部 Prometheus 抓取 /actuator/prometheus 及本机调试
       - "127.0.0.1:8080:8080"
@@ -157,8 +157,8 @@ services:
       start_period: 90s
     networks:
       - sentinel-net
-    mem_limit: 480m
-    memswap_limit: 480m
+    mem_limit: 1024m
+    memswap_limit: 1024m
 
   # ---------------- 扫描引擎 Python ----------------
   engine:
@@ -267,8 +267,8 @@ services:
         condition: service_started
     networks:
       - sentinel-net
-    mem_limit: 550m
-    memswap_limit: 550m
+    mem_limit: 1024m
+    memswap_limit: 1024m
     shm_size: 256m
 
   # ---------------- 前端 Nginx ----------------
