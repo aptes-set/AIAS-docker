@@ -105,10 +105,10 @@ Write-Info "源码目录: $SourceDir"
 
 $filled = $false
 foreach ($key in @("MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD", "REDIS_PASSWORD", "RABBITMQ_DEFAULT_PASS")) {
-    $hits = @(Select-String -Path ".env" -Pattern "^$key=ChangeMe_")
+    $hits = @(Select-String -Path ".env" -Pattern "^$key=($|ChangeMe_)")
     if ($hits.Count -gt 0) { Set-EnvVar -Key $key -Value (Get-RandomB64 32); $filled = $true }
 }
-$jwtHits = @(Select-String -Path ".env" -Pattern "^JWT_SECRET=ChangeMe_")
+$jwtHits = @(Select-String -Path ".env" -Pattern "^JWT_SECRET=($|ChangeMe_)")
 if ($jwtHits.Count -gt 0) {
     Set-EnvVar -Key "JWT_SECRET" -Value (Get-RandomB64 64)   # JWT 至少 32 字节
     $filled = $true
@@ -120,27 +120,18 @@ if ($adminHits.Count -eq 0) {
     Write-Info "正在生成随机管理员初始密码..."
     Set-EnvVar -Key "ADMIN_PASSWORD" -Value (Get-RandomB64 18)
 }
+# 管理员密码：统一走"占位密码 + backend 启动重哈希"的离线路径，
+# 不依赖 pip/网络（旧实现用 python:3.11-slim + pip install bcrypt，离线部署必失败）。
+# 已有数据库时 init 脚本不会重跑，管理员密码以库里为准；忘记密码用
+#   .\reset-admin-password.ps1
+# 重置即可。
 $hashHits = @(Select-String -Path ".env" -Pattern "^ADMIN_PASSWORD_HASH=.+")
-if ($hashHits.Count -eq 0) {
-    $adminLine = Select-String -Path ".env" -Pattern "^ADMIN_PASSWORD=(.+)$" | Select-Object -First 1
-    $adminPass = $adminLine.Matches[0].Groups[1].Value
-    $adminHash = ""
-    try {
-        # 借助官方 python 镜像计算 BCrypt（无本机 Python 依赖）
-        $adminHash = ($adminPass | docker run --rm -i python:3.11-slim sh -c "pip install --quiet bcrypt && python -c `"import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.read().encode(), bcrypt.gensalt(10)).decode())`"" 2>$null | Select-Object -Last 1)
-    } catch { $adminHash = "" }
-    if ($adminHash) {
-        # 单引号包裹：BCrypt 哈希含 $，防止 compose 插值破坏其字面值
-        Set-EnvVar -Key "ADMIN_PASSWORD_HASH" -Value ("'" + $adminHash.Trim() + "'")
-        Write-Info "管理员初始密码已随机生成（写入 .env 的 ADMIN_PASSWORD，仅首次登录使用）"
-    } else {
-        Write-Warn2 "BCrypt 哈希生成失败，将使用占位密码模式：MySQL 写入占位值，backend 启动时自动重哈希（不存在固定弱密码）"
-    }
+if ($hashHits.Count -gt 0) {
+    Write-Info "检测到 ADMIN_PASSWORD_HASH：使用 BCrypt 摘要模式（跳过占位密码）"
+} else {
+    Write-Info "管理员密码使用占位模式（离线可用）：MySQL 写入占位值，backend 启动时用 ADMIN_PASSWORD 重哈希"
 }
 
-# =============================================================
-# 4/9 拉取源码
-# =============================================================
 Write-Step "4/9 拉取源码"
 $sourceRepoUrl = if ($env:SENTINEL_SOURCE_REPO_URL) { $env:SENTINEL_SOURCE_REPO_URL } else { "https://gitee.com/aptes-906/sentinel.git" }
 if (-not (Test-Path (Join-Path $SourceDir "sentinel-x\pom.xml"))) {

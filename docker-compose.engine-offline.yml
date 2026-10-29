@@ -1,0 +1,15 @@
+# CP-3 offline engine build override
+# 用现有运行镜像做基座，只叠加源码层，构建过程不需要外网。
+#
+# 用法（在 sentinel-docker 目录）：
+#   docker tag sentinel-x/engine:4.0 sentinel-x/engine:4.0-base
+#   docker compose -f docker-compose.yml -f docker-compose.engine-tools.yml \
+#                  -f docker-compose.engine-offline.yml build engine
+#   docker compose -f docker-compose.yml -f docker-compose.engine-tools.yml \
+#                  -f docker-compose.engine-offline.yml up -d --no-deps engine engine-tools
+services:
+  engine:
+    image: sentinel-x/engine:4.0
+    build:
+      context: ${SOURCE_DIR:-../projects}/engine
+      dockerfile: Dockerfile.patch

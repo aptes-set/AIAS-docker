@@ -1,0 +1,19 @@
+services:
+  engine:
+    environment:
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+
+  engine-tools:
+    image: sentinel-x/engine:4.0
+    container_name: sentinel-engine-tools
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      NUCLEI_TEMPLATES_DIR: /app/nuclei-templates
+    networks:
+      - sentinel-net
+    command: ["python", "-m", "core.tool_server"]
+    depends_on:
+      - engine
+    mem_limit: 1536m

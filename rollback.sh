@@ -80,7 +80,7 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
     # 回滚前先对当前库做安全快照，回滚失败可反向恢复
     SAFE_DUMP="backups/db/pre_rollback_$(date +%Y%m%d_%H%M%S).sql.gz"
     if docker inspect -f '{{.State.Running}}' sentinel-mysql 2>/dev/null | grep -q true; then
-      docker exec sentinel-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
+      docker exec sentinel-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
         && info "当前数据库已安全快照 -> $SAFE_DUMP"
     else
       warn "MySQL 未运行，先启动以执行恢复"
@@ -88,7 +88,7 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
       sleep 20
     fi
     info "正在恢复数据库备份: $DB_BACKUP"
-    gunzip -c "$DB_BACKUP" | docker exec -i sentinel-mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+    gunzip -c "$DB_BACKUP" | docker exec -i sentinel-mysql sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
       && info "数据库恢复完成" \
       || die "数据库恢复失败，可使用 $SAFE_DUMP 反向恢复当前状态"
     unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD REDIS_PASSWORD RABBITMQ_DEFAULT_PASS JWT_SECRET ADMIN_PASSWORD ADMIN_PASSWORD_HASH

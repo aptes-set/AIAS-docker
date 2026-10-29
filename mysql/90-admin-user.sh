@@ -23,7 +23,7 @@ CLIENT_CONF="$(mktemp)"
 trap 'rm -f "$CLIENT_CONF"' EXIT
 printf '[client]\nuser=root\npassword=%s\n' "$MYSQL_ROOT_PASSWORD" > "$CLIENT_CONF"
 
-mc() { mysql --defaults-extra-file="$CLIENT_CONF" "$@"; }
+mc() { mysql --defaults-extra-file="$CLIENT_CONF" --default-character-set=utf8mb4 "$@"; }
 
 MARKER_PREFIX='$sentinel-plain$'
 HASH="${ADMIN_PASSWORD_HASH:-}"
@@ -46,12 +46,12 @@ else
     FINAL_PASSWORD_VALUE="${MARKER_PREFIX}${PLAIN}"
     MODE="plain-marker-selfgenerated"
     echo "[admin-init] WARNING: ADMIN_PASSWORD 与 ADMIN_PASSWORD_HASH 均未提供。"
-    echo "[admin-init] 已自动生成随机管理员初始密码（请立即查看本行并妥善保管，仅首次登录使用）："
-    echo "[admin-init] ADMIN_PASSWORD=${PLAIN}"
+    echo "[admin-init] 已生成随机密码但未写入 .env；请运行 reset-admin-password 设置管理员密码。"
 fi
 
 # BCrypt 哈希/占位值包含 $ 字符，先拼成变量再传给 mysql，避免 heredoc 展开
-SQL=$(printf "INSERT INTO user_account (username, password, role, status, deleted, must_change_password) VALUES ('admin', '%s', 'ADMIN', 1, 0, 1) ON DUPLICATE KEY UPDATE username = VALUES(username);" "$FINAL_PASSWORD_VALUE")
+ESCAPED=$(printf '%s' "$FINAL_PASSWORD_VALUE" | sed "s/'/\\'/g")
+SQL=$(printf "INSERT INTO user_account (username, password, role, status, deleted, must_change_password) VALUES ('admin', '%s', 'ADMIN', 1, 0, 1) ON DUPLICATE KEY UPDATE password = VALUES(password), status = 1, deleted = 0, must_change_password = 1;" "$ESCAPED")
 
 mc "$MYSQL_DATABASE" -e "$SQL"
 

@@ -6,7 +6,7 @@
 -- 默认管理员：admin / Admin@SentinelX2026（首次登录后请立即修改）
 -- =============================================================
 
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET CHARACTER SET utf8mb4;
 
 CREATE DATABASE IF NOT EXISTS `sentinel_x`
@@ -14,12 +14,16 @@ CREATE DATABASE IF NOT EXISTS `sentinel_x`
   DEFAULT COLLATE utf8mb4_unicode_ci;
 USE `sentinel_x`;
 
+-- MYSQL_DATABASE 由 entrypoint 预建库时用的是服务器默认 collation（MySQL 8 为 utf8mb4_0900_ai_ci），
+-- CREATE DATABASE IF NOT EXISTS 不会纠正；这里强制对齐，避免 Illegal mix of collations。
+ALTER DATABASE `sentinel_x` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 -- ==================== 表结构 ====================
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
+/*!50503 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
@@ -45,7 +49,7 @@ CREATE TABLE `ai_models` (
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_ai_models_model` (`model`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `ai_rule_template`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -189,7 +193,7 @@ CREATE TABLE `orders` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_orders_out_trade_no` (`out_trade_no`),
   KEY `idx_orders_user` (`user_id`,`create_time`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `permission`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -301,7 +305,7 @@ CREATE TABLE `token_usage` (
   PRIMARY KEY (`id`),
   KEY `idx_token_usage_user_time` (`user_id`,`create_time`),
   KEY `idx_token_usage_model` (`model`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `user_account`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -349,7 +353,7 @@ CREATE TABLE `user_wallet` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_wallet_user` (`user_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `vuln_evidence`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -401,7 +405,7 @@ CREATE TABLE `wallet_transaction` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_wallet_txn_user_time` (`user_id`,`create_time`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
@@ -419,7 +423,7 @@ CREATE TABLE `wallet_transaction` (
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
+/*!50503 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
@@ -448,7 +452,7 @@ UNLOCK TABLES;
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
+/*!50503 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
@@ -515,7 +519,7 @@ UNLOCK TABLES;
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
+/*!50503 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
@@ -591,7 +595,7 @@ UNLOCK TABLES;
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!50503 SET NAMES utf8mb4 */;
+/*!50503 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci */;
 /*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
 /*!40103 SET TIME_ZONE='+00:00' */;
 /*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
@@ -601,7 +605,7 @@ UNLOCK TABLES;
 
 LOCK TABLES `user_account` WRITE;
 /*!40000 ALTER TABLE `user_account` DISABLE KEYS */;
-INSERT INTO `user_account` (`id`, `username`, `password`, `role`, `refresh_token`, `last_login_ip`, `device_code`, `last_login_time`, `status`, `deleted`, `must_change_password`, `create_time`) VALUES (1,'admin','$2a$10$TTn9g1L4unM9dMceI7E/fOidJPYQDZi15N1MPTRw.Q9qt.nkQcKIS','ADMIN',NULL,'39.152.149.41','Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:157.0) Gecko/20100101 Firefox/157.0','2026-10-09 22:25:26',1,0,0,'2026-10-08 22:37:12');
+-- [security] 硬编码 admin 种子已移除：由 90-admin-user.sh 用部署随机密码创建
 /*!40000 ALTER TABLE `user_account` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -655,7 +659,7 @@ CREATE TABLE IF NOT EXISTS `target_profile` (
   UNIQUE KEY `uk_target_task` (`task_id`),
   KEY `idx_target_hash` (`target_hash`),
   KEY `idx_target_user` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- attack_state
 CREATE TABLE IF NOT EXISTS `attack_state` (
@@ -690,7 +694,7 @@ CREATE TABLE IF NOT EXISTS `attack_state` (
   CONSTRAINT `ck_state_fact` CHECK (((`node_type` <> _latin1'fact') or (`fact_type` is not null))),
   CONSTRAINT `ck_state_node_type` CHECK ((`node_type` in (_latin1'fact',_latin1'intent'))),
   CONSTRAINT `ck_state_status` CHECK ((`status` in (_latin1'pending',_latin1'verifying',_latin1'confirmed',_latin1'rejected',_latin1'needs_human')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- finding
 CREATE TABLE IF NOT EXISTS `finding` (
@@ -730,7 +734,7 @@ CREATE TABLE IF NOT EXISTS `finding` (
   CONSTRAINT `ck_finding_severity` CHECK ((`severity` in (_latin1'critical',_latin1'high',_latin1'medium',_latin1'low',_latin1'info'))),
   CONSTRAINT `ck_finding_status` CHECK ((`status` in (_latin1'candidate',_latin1'confirmed',_latin1'needs_human',_latin1'false_positive'))),
   CONSTRAINT `ck_finding_verified` CHECK ((`verified_by` in (_latin1'auto',_latin1'human')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- attack_experience
 CREATE TABLE IF NOT EXISTS `attack_experience` (
@@ -752,7 +756,7 @@ CREATE TABLE IF NOT EXISTS `attack_experience` (
   KEY `idx_exp_pattern` (`attack_pattern_id`),
   KEY `idx_exp_result` (`result`),
   CONSTRAINT `ck_exp_result` CHECK ((`result` in (_latin1'success',_latin1'failed',_latin1'partial')))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- http_exchange_archive
 CREATE TABLE IF NOT EXISTS `http_exchange_archive` (
@@ -766,7 +770,7 @@ CREATE TABLE IF NOT EXISTS `http_exchange_archive` (
   KEY `idx_arch_orig` (`orig_id`),
   KEY `idx_arch_task` (`task_id`),
   KEY `idx_arch_time` (`archived_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------- 2. scan_task 新列 ----------
 DROP PROCEDURE IF EXISTS __v8_add_task_cols;
@@ -818,7 +822,7 @@ CREATE TABLE IF NOT EXISTS `http_exchange` (
   KEY `idx_exchange_user` (`user_id`),
   KEY `idx_exchange_session` (`session_id`),
   KEY `idx_exchange_time` (`create_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='HTTP 交换证据';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='HTTP 交换证据';
 
 DROP PROCEDURE IF EXISTS __v8_add_exch_cols;
 DELIMITER //
@@ -1002,7 +1006,7 @@ DROP PROCEDURE __v8_add_ck_ck_task_asset_real;
 -- 原因：CrawlTaskMapper / AiSessionMapper / UserAiConfigMapper 引用了这些表
 -- 原 init.sql 未包含，导致登录后页面 500
 -- ============================================================
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `crawl_task` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -1085,7 +1089,8 @@ CREATE TABLE IF NOT EXISTS `user_ai_config` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 修复：原 init.sql 缺失 user_role 种子，导致重建后 admin 无角色 → 登录后所有接口 403
-INSERT IGNORE INTO `user_role` (`user_id`, `role_id`) VALUES (1, 1);
+-- 只认 username=admin 的真实 id，避免把角色挂到任意 id=1 的用户上；admin 不存在时为空操作（由 90-admin-user.sh 负责）
+INSERT IGNORE INTO `user_role` (`user_id`, `role_id`) SELECT id, 1 FROM `user_account` WHERE username = 'admin';
 
 -- ============================================================
 -- 2026-10-25 补丁：scan_task.asset_type 幂等补齐

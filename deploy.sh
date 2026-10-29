@@ -169,7 +169,7 @@ for key in MYSQL_ROOT_PASSWORD MYSQL_PASSWORD REDIS_PASSWORD RABBITMQ_DEFAULT_PA
     set_env_var "$key" "$(rand_b64 32)"; FILLED=1
   fi
 done
-if grep -qE "^JWT_SECRET=ChangeMe_" .env; then
+if grep -qE "^JWT_SECRET=($|ChangeMe_)" .env; then
   set_env_var JWT_SECRET "$(rand_b64 64)"; FILLED=1   # JWT 要求至少 32 字节
 fi
 [ "$FILLED" -eq 1 ] && info "已为 .env 填充强随机密码 / JWT Secret（请妥善保管，勿提交 Git）" \
@@ -182,23 +182,9 @@ if ! grep -qE "^ADMIN_PASSWORD=.+" .env; then
   info "正在生成随机管理员初始密码..."
   set_env_var ADMIN_PASSWORD "$(rand_b64 18)"
 fi
+# 管理员密码统一走占位模式（离线可用，不依赖 pip/bcrypt）
 if ! grep -qE "^ADMIN_PASSWORD_HASH=.+" .env; then
-  ADMIN_PASS="$(grep -E '^ADMIN_PASSWORD=' .env | head -n1 | cut -d= -f2-)"
-  ADMIN_HASH=""
-  if command -v python3 >/dev/null 2>&1 && python3 -c "import bcrypt" >/dev/null 2>&1; then
-    ADMIN_HASH=$(python3 -c "import bcrypt,sys; print(bcrypt.hashpw(sys.argv[1].encode(), bcrypt.gensalt(10)).decode())" "$ADMIN_PASS")
-  elif command -v docker >/dev/null 2>&1; then
-    ADMIN_HASH=$(printf '%s' "$ADMIN_PASS" | docker run --rm -i python:3.11-slim sh -c \
-      "pip install --quiet bcrypt && python -c \"import bcrypt,sys; print(bcrypt.hashpw(sys.stdin.read().encode(), bcrypt.gensalt(10)).decode())\"" 2>/dev/null | tail -n1)
-  fi
-  # 单引号包裹：BCrypt 哈希含 $，防止 shell source 与 compose 插值破坏其字面值
-  if [ -n "$ADMIN_HASH" ]; then
-    set_env_var ADMIN_PASSWORD_HASH "'$ADMIN_HASH'"
-    info "管理员初始密码已随机生成（写入 .env 的 ADMIN_PASSWORD，仅首次登录使用）"
-  else
-    warn "BCrypt 哈希生成失败，将使用占位密码模式：MySQL 写入占位值，backend 启动时自动重哈希（不存在固定弱密码）"
-  fi
-  unset ADMIN_PASS ADMIN_HASH
+  info "管理员密码使用占位模式：MySQL 写入占位值，backend 启动时用 ADMIN_PASSWORD 重哈希"
 fi
 
 # =============================================================

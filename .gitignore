@@ -98,3 +98,7 @@ docker-compose.override.yml
 *.bak.*
 *.orig
 mysql-utf8.cnf
+
+# 管理员初始密码临时文件（含明文，禁止提交）
+admin_initial_password.txt
+backups/
