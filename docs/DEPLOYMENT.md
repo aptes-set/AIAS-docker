@@ -90,3 +90,23 @@ docker compose ps                    # 全部 Up / healthy
 curl.exe -s http://127.0.0.1:8080/actuator/health
 .\health-check.sh                    # Git Bash
 ```
+
+## 8. Docker Hub 不可达（registry-1.docker.io 000）
+
+现象：docker pull 超时，浏览器/curl 正常。
+
+根因：宿主代理（Clash 等）只接管了应用层流量，**Docker daemon 仍走直连**。
+
+两种修法：
+
+1. **给 daemon 配代理**（推荐，一次到位）
+   Docker Desktop → Settings → Resources → Proxies → Manual，HTTP/HTTPS 都填
+   http://127.0.0.1:7897，Apply & Restart。
+2. **用镜像源**（不改 daemon，适合本机临时）
+   `powershell
+   docker pull docker.m.daocloud.io/kindest/node:v1.30.0
+   docker tag docker.m.daocloud.io/kindest/node:v1.30.0 kindest/node:v1.30.0
+   `
+   可用源：docker.m.daocloud.io、docker.1ms.run、docker.xuanyuan.me。
+
+CP-7 真实实验室即用方案 2 完成（kind + registry + trivy，见 scripts/cp7_live_lab.ps1）。
