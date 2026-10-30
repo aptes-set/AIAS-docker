@@ -1656,3 +1656,6 @@ ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `payload`=VALUES(`payload`), `ver
 INSERT INTO `schema_migrations` (`version`,`note`)
 VALUES ('V13','P3：Gadget 目录（7 条）')
 ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
+
+-- V14 已在上面执行（upsert），此处仅补登记（新装即最新）
+INSERT IGNORE INTO `schema_migrations` (`version`,`note`) VALUES ('V14','baseline(init.sql)');
