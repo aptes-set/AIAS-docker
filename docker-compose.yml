@@ -349,6 +349,9 @@ services:
       - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app:ro
     networks:
       - sx-sandbox-net
+      # P4-6：靶场目标网络（只有靶标与 runner 加入）。runner 仍不在 sentinel-net，
+      # 因此摸不到 backend/mysql/redis，但沙箱代理能到 sx-lab-web 等授权目标。
+      - sx-egress-net
     mem_limit: 4096m
     memswap_limit: 4096m
     shm_size: 512m
@@ -390,6 +393,11 @@ networks:
   sx-sandbox-net:
     driver: bridge
     name: sx-sandbox-net
+  # P4-6：靶场目标网络。授权靶标（如 sx-lab-web）与 runner 加入；
+  # 沙箱的代理因此能访问目标，但 runner 仍不在 sentinel-net 上。
+  sx-egress-net:
+    driver: bridge
+    name: sx-egress-net
 
 volumes:
   mysql_data:
