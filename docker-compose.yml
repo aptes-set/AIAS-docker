@@ -347,6 +347,8 @@ services:
       - sx_task_workspaces:/var/lib/sentinel/tasks
       # P0.5 开发挂载：与 ai 同源；只读挂载，减少写入面
       - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app:ro
+      # P5：离线资产（ghidra/rizin/foundry/wordlists/wheels），只读；没有目录也不影响启动
+      - ${SOURCE_DIR:-../sentinel}/artifacts:/artifacts:ro
     networks:
       - sx-sandbox-net
       # P4-6：靶场目标网络（只有靶标与 runner 加入）。runner 仍不在 sentinel-net，
