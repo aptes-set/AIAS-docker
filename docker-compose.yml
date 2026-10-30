@@ -283,6 +283,9 @@ services:
       SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-http://sandbox-runner:8101}
       # 与 runner 侧 INTERNAL_API_TOKEN 同源，避免两处各自默认值对不上（实测踩过 401）
       SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      # P4-3：内核出站策略（带 url/host 的工具调用统一检查 + 审计）
+      KERNEL_EGRESS_ENABLED: ${KERNEL_EGRESS_ENABLED:-1}
+      AUDIT_LOG_DIR: ${AUDIT_LOG_DIR:-data/audit}
     depends_on:
       redis:
         condition: service_healthy
@@ -331,6 +334,11 @@ services:
       # P4-2：每次执行前自动快照哪一层（none/work/root/all）。work 便宜，root 含装包结果可能很大
       SANDBOX_SNAPSHOT_BEFORE: ${SANDBOX_SNAPSHOT_BEFORE:-work}
       SANDBOX_SNAPSHOT_KEEP: ${SANDBOX_SNAPSHOT_KEEP:-5}
+      # P4-3：唯一出口。iptables 只放行代理 uid，沙箱只能走本任务代理；代理按白名单放行
+      SANDBOX_EGRESS_ENABLED: ${SANDBOX_EGRESS_ENABLED:-1}
+      SANDBOX_EGRESS_UID: ${SANDBOX_EGRESS_UID:-1500}
+      SANDBOX_EGRESS_PORT_BASE: ${SANDBOX_EGRESS_PORT_BASE:-8900}
+      SANDBOX_EGRESS_ALLOW: ${SANDBOX_EGRESS_ALLOW:-mirrors.aliyun.com,deb.debian.org,security.debian.org}
       # 沙箱内 apt 源：本机直连 deb.debian.org 下大包会超时/断流（实测 10MB 卡 460s），
       # 换成阿里云镜像；要改回官方源把这一行删掉或设 SANDBOX_APT_MIRROR=http://deb.debian.org/debian
       SANDBOX_APT_MIRROR: ${SANDBOX_APT_MIRROR:-https://mirrors.aliyun.com/debian}
