@@ -309,6 +309,8 @@ services:
       - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app
       - ${SOURCE_DIR:-../sentinel}/ai-platform/knowledge:/app/knowledge
       - ${SOURCE_DIR:-../sentinel}/ai-platform/tests:/app/tests
+      # 版本约束测试要读仓库里的 requirements（镜像里的是构建时快照）
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/requirements.txt:/app/requirements.txt:ro
       - ${SOURCE_DIR:-../sentinel}/ai-platform/data:/app/data
       # 迁移脚本只读挂载：让"SQL 种子 ↔ 代码目录"的一致性测试能在容器内跑
       - ${SOURCE_DIR:-../sentinel}/migration:/app/migration:ro
