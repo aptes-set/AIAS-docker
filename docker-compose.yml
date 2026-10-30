@@ -134,6 +134,8 @@ services:
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      # 爬虫内网目标默认拒绝；授权内网靶场显式设 true
+      CRAWLER_ALLOW_INTERNAL: ${CRAWLER_ALLOW_INTERNAL:-false}
       # JVM 调优：2 核 3.5G 环境显式限制堆，避免 MaxRAMPercentage 在无限制容器下按宿主机算
       JAVA_OPTS: "-Xms256m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
@@ -262,6 +264,9 @@ services:
       # 并发限制（LLM 调用信号量）
       ANALYZE_CONCURRENCY: ${ANALYZE_CONCURRENCY:-4}
       CHAT_CONCURRENCY: ${CHAT_CONCURRENCY:-8}
+      # execute_code 沙箱：默认 fail-closed；单租户靶场确需无网隔离时可显式设为 1
+      SANDBOX_STRICT: ${SANDBOX_STRICT:-1}
+      SANDBOX_ALLOW_UNISOLATED: ${SANDBOX_ALLOW_UNISOLATED:-0}
     depends_on:
       redis:
         condition: service_healthy
