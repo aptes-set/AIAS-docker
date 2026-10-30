@@ -285,6 +285,9 @@ services:
       SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       # P4-3：内核出站策略（带 url/host 的工具调用统一检查 + 审计）
       KERNEL_EGRESS_ENABLED: ${KERNEL_EGRESS_ENABLED:-1}
+      # A8-5：审批通过后自动重试被挂起的动作（轮询审批状态；拒绝/超时仍交人工）
+      APPROVAL_AUTO_RESUME: ${APPROVAL_AUTO_RESUME:-1}
+      APPROVAL_RESUME_TIMEOUT: ${APPROVAL_RESUME_TIMEOUT:-120}
       AUDIT_LOG_DIR: ${AUDIT_LOG_DIR:-data/audit}
     depends_on:
       redis:
