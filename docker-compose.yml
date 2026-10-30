@@ -277,13 +277,23 @@ services:
       # execute_code 沙箱：默认 fail-closed；单租户靶场确需无网隔离时可显式设为 1
       SANDBOX_STRICT: ${SANDBOX_STRICT:-1}
       SANDBOX_ALLOW_UNISOLATED: ${SANDBOX_ALLOW_UNISOLATED:-0}
+      # P4-1（ADR-007）：runner = 任务级 bwrap 命名空间沙箱（可装包/编译）；
+      # process = 旧单次 subprocess（默认，行为不变）。切换只改这一行。
+      SANDBOX_BACKEND: ${SANDBOX_BACKEND:-runner}
+      SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-http://sandbox-runner:8101}
+      # 与 runner 侧 INTERNAL_API_TOKEN 同源，避免两处各自默认值对不上（实测踩过 401）
+      SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
     depends_on:
       redis:
         condition: service_healthy
       qdrant:
         condition: service_started
+      sandbox-runner:
+        condition: service_started
     networks:
       - sentinel-net
+      # 只用于调 sandbox-runner；runner 不在 sentinel-net 上
+      - sx-sandbox-net
     mem_limit: 1024m
     memswap_limit: 1024m
     shm_size: 256m
@@ -298,6 +308,39 @@ services:
       - ${SOURCE_DIR:-../sentinel}/migration:/app/migration:ro
       # 镜像外手工安装的测试依赖（pytest 等），跨容器重建保留
       - sentinel_ai_pylibs:/home/appuser/.local
+
+  # ---------------- P4-1 任务级沙箱执行者（ADR-007） ----------------
+  # 为什么单独一个服务：创建命名空间 + 挂 overlayfs 需要 root+privileged，
+  # 而 ai 服务必须保持 appuser。它只接受 token 鉴权的 4 个接口，且不在 sentinel-net 上。
+  sandbox-runner:
+    build:
+      context: ${SOURCE_DIR:-../sentinel}/ai-platform
+      dockerfile: docker/Dockerfile.runner
+    image: sentinel-x/sandbox-runner:4.0
+    container_name: sentinel-sandbox
+    restart: unless-stopped
+    privileged: true
+    user: "0:0"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      SANDBOX_ROOT: /var/lib/sentinel/tasks
+      SANDBOX_MAX_TASKS: ${SANDBOX_MAX_TASKS:-8}
+      SANDBOX_TTL_SECONDS: ${SANDBOX_TTL_SECONDS:-86400}
+      SANDBOX_MAX_TIMEOUT: ${SANDBOX_MAX_TIMEOUT:-1200}
+      # 沙箱内 apt 源：本机直连 deb.debian.org 下大包会超时/断流（实测 10MB 卡 460s），
+      # 换成阿里云镜像；要改回官方源把这一行删掉或设 SANDBOX_APT_MIRROR=http://deb.debian.org/debian
+      SANDBOX_APT_MIRROR: ${SANDBOX_APT_MIRROR:-https://mirrors.aliyun.com/debian}
+    volumes:
+      # overlay 的 upperdir 必须落在卷上（容器 overlay 根不允许作 upper，实测报错）
+      - sx_task_workspaces:/var/lib/sentinel/tasks
+      # P0.5 开发挂载：与 ai 同源；只读挂载，减少写入面
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app:ro
+    networks:
+      - sx-sandbox-net
+    mem_limit: 4096m
+    memswap_limit: 4096m
+    shm_size: 512m
 
   # ---------------- 前端 Nginx ----------------
   frontend:
@@ -332,6 +375,10 @@ networks:
   sentinel-net:
     driver: bridge
     name: sentinel-net
+  # P4-1：只有 ai-platform 与 sandbox-runner 加入；其他服务看不到 runner
+  sx-sandbox-net:
+    driver: bridge
+    name: sx-sandbox-net
 
 volumes:
   mysql_data:
@@ -340,3 +387,5 @@ volumes:
   qdrant_data:
   # P0.5：AI 容器内 /home/appuser/.local（pytest 等测试依赖）持久化，重建容器不丢
   sentinel_ai_pylibs:
+  # P4-1：任务级沙箱的 overlay upper（每个任务一个目录，任务销毁即删）
+  sx_task_workspaces:
