@@ -1,16 +1,32 @@
-# Sentinel-X V4.0 Docker 部署仓库
+# Sentinel-X 6.0 Docker 部署仓库
 
 本仓库承载 Sentinel-X 的全部部署资产：编排文件、一键部署/回滚/健康检查脚本、
 数据库初始化、Prometheus 告警与 Nginx 配置。**业务源码位于独立仓库
-`projects/`**，本仓库通过 `.env` 中的 `SOURCE_DIR` 变量引用它。
+`sentinel/`**，本仓库通过 `.env` 中的 `SOURCE_DIR` 变量引用它。
+
+## 零、一条命令启动（6.0 推荐）
+
+```powershell
+# Windows
+.\quickstart.ps1
+# Linux / macOS / WSL
+./quickstart.sh
+```
+
+首次运行会自动生成随机 `.env`（数据库/Redis/MQ/JWT/AES/内部 token + 管理员密码）、
+构建镜像、启动 8 容器、等待 backend healthy，最后打印 `https://localhost` 与
+admin 密码。详细说明与离线部署见 `../sentinel/docs/ONE-CLICK-DEPLOY.md`。
 
 推荐目录布局（部署仓库与源码仓库同级）：
 
 ```
-/opt/sentinel/
-├── sentinel-docker/       # 本仓库（部署）
-└── projects/              # 源码仓库（deploy.sh 可自动克隆）
+D:\projects\
+├── sentinel-docker\       # 本仓库（部署）
+└── sentinel\              # 源码仓库（backend/frontend/ai-platform/engine）
 ```
+
+也支持 `projects/sentinel` 嵌套布局；quickstart 会自动探测，或在 `.env` 显式设置
+`SOURCE_DIR=../sentinel`。
 
 ## 文件总览
 
@@ -20,6 +36,7 @@
 | `docker-compose.monitoring.yml` | 监控扩展：Prometheus + Grafana |
 | `deploy.sh` | Linux 一键部署（Ubuntu / Debian / CentOS / Rocky） |
 | `deploy.ps1` | Windows 一键部署（PowerShell 5.1+，需 Docker Desktop） |
+| `quickstart.sh` / `quickstart.ps1` | 零配置一条命令（自动生成 .env + 构建 + 健康检查） |
 | `rollback.sh` | 一键回滚（镜像 / 数据库 / 配置 / 源码版本） |
 | `health-check.sh` | 健康检查（容器状态 + HTTP + MySQL/Redis，PASS/FAIL） |
 | `mysql/` | `init.sql` 建库建表；`90-admin-user.sh` 创建 admin 账号 |

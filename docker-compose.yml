@@ -19,10 +19,10 @@ services:
     container_name: sentinel-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-SentinelDev_Root_ChangeMe_2026}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-sentinel_x}
+      MYSQL_USER: ${MYSQL_USER:-sentinel}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # 初始管理员密码：优先使用 BCrypt 哈希（ADMIN_PASSWORD_HASH）；仅提供明文
       # ADMIN_PASSWORD 时，MySQL 初始化写入占位密码、backend 启动时自动重哈希
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
@@ -59,7 +59,7 @@ services:
     image: redis:7-alpine
     container_name: sentinel-redis
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
       # 本机调试需要直连 Redis 时，取消下一行注释（仅绑定 127.0.0.1）
@@ -71,7 +71,7 @@ services:
       retries: 10
       start_period: 10s
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}
     networks:
       - sentinel-net
 
@@ -81,9 +81,9 @@ services:
     container_name: sentinel-rabbitmq
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
-      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:-/}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
       # 需要临时访问管理控制台（15672）时，取消下一行注释（仅绑定 127.0.0.1）
@@ -100,7 +100,7 @@ services:
   # ---------------- 后端 Spring Boot ----------------
   backend:
     build:
-      context: ${SOURCE_DIR:-../projects}/backend
+      context: ${SOURCE_DIR:-../sentinel}/backend
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x
@@ -110,20 +110,20 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # 数据源（覆盖 application.yml 默认值）
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-sentinel_x}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-sentinel}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # Redis
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}
       # RabbitMQ（application.yml 原生读取 RABBITMQ_* 变量）
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       # JWT / CORS / RabbitMQ vhost 等无环境变量形态的配置，统一经 SPRING_APPLICATION_JSON 注入
-      SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET}","access-expire-time":${JWT_ACCESS_EXPIRE},"refresh-expire-time":${JWT_REFRESH_EXPIRE}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST}"}}}'
+      SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET:-SentinelDev_Jwt_ChangeMe_32bytes_minimum_2026}","access-expire-time":${JWT_ACCESS_EXPIRE:-1800000},"refresh-expire-time":${JWT_REFRESH_EXPIRE:-604800000}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,http://localhost:3000}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST:-/}"}}}'
       # Actuator：暴露健康检查与 Prometheus 指标端点
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
       MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
@@ -133,7 +133,7 @@ services:
       # AI 中台地址（AI 未启用时代理接口返回友好错误，不影响其他功能）
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       # JVM 调优：2 核 3.5G 环境显式限制堆，避免 MaxRAMPercentage 在无限制容器下按宿主机算
       JAVA_OPTS: "-Xms256m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
@@ -163,7 +163,7 @@ services:
   # ---------------- 扫描引擎 Python ----------------
   engine:
     build:
-      context: ${SOURCE_DIR:-../projects}/engine
+      context: ${SOURCE_DIR:-../sentinel}/engine
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
@@ -175,15 +175,15 @@ services:
       # RabbitMQ（对应引擎 config.py）
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER}
-      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS}
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       TASK_QUEUE: scan_task_queue
       RESULT_QUEUE: scan_result_queue
       # Redis
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_DB: "0"
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}
       # 引擎运行参数
       MAX_WORKERS: ${MAX_WORKERS:-5}
       TASK_TIMEOUT: ${TASK_TIMEOUT:-0}
@@ -227,7 +227,7 @@ services:
 
   ai-platform:
     build:
-      context: ${SOURCE_DIR:-../projects}/ai-platform
+      context: ${SOURCE_DIR:-../sentinel}/ai-platform
       dockerfile: Dockerfile
     image: sentinel-x/ai-platform:4.0
     container_name: sentinel-ai
@@ -245,7 +245,7 @@ services:
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       # 内网鉴权：1=强制校验 X-Internal-Token（生产默认开启）
       AI_REQUIRE_INTERNAL_TOKEN: ${AI_REQUIRE_INTERNAL_TOKEN:-1}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
       LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
       # Qdrant 向量库（compose 内网互通；AI 服务连接失败自动降级进程内索引）
@@ -253,7 +253,7 @@ services:
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-sentinel_knowledge}
       # Redis 复用主栈实例（独立逻辑库 1，与后端缓存隔离；不可用时降级进程内缓存）
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      REDIS_URL: redis://:${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}@redis:6379/1
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-3600}
       # 知识库目录（镜像内预置示例文档；扩展见 ai-platform/knowledge/README.md）
       KNOWLEDGE_DIR: knowledge
@@ -276,7 +276,7 @@ services:
   # ---------------- 前端 Nginx ----------------
   frontend:
     build:
-      context: ${SOURCE_DIR:-../projects}/frontend
+      context: ${SOURCE_DIR:-../sentinel}/frontend
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
