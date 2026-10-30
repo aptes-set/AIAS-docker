@@ -328,6 +328,9 @@ services:
       SANDBOX_MAX_TASKS: ${SANDBOX_MAX_TASKS:-8}
       SANDBOX_TTL_SECONDS: ${SANDBOX_TTL_SECONDS:-86400}
       SANDBOX_MAX_TIMEOUT: ${SANDBOX_MAX_TIMEOUT:-1200}
+      # P4-2：每次执行前自动快照哪一层（none/work/root/all）。work 便宜，root 含装包结果可能很大
+      SANDBOX_SNAPSHOT_BEFORE: ${SANDBOX_SNAPSHOT_BEFORE:-work}
+      SANDBOX_SNAPSHOT_KEEP: ${SANDBOX_SNAPSHOT_KEEP:-5}
       # 沙箱内 apt 源：本机直连 deb.debian.org 下大包会超时/断流（实测 10MB 卡 460s），
       # 换成阿里云镜像；要改回官方源把这一行删掉或设 SANDBOX_APT_MIRROR=http://deb.debian.org/debian
       SANDBOX_APT_MIRROR: ${SANDBOX_APT_MIRROR:-https://mirrors.aliyun.com/debian}
