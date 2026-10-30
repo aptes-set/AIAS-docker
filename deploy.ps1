@@ -218,6 +218,26 @@ if (-not $ready) { Die "MySQL 启动超时，请排查: docker logs sentinel-mys
 Write-Info "MySQL 已就绪"
 
 # =============================================================
+# 6.5/9 数据库迁移（幂等：新装只登记，升级补齐 V2..Vn）
+# =============================================================
+Write-Step "6.5/9 数据库迁移"
+$srcRel = "../sentinel"
+if (Test-Path -LiteralPath ".env") {
+    foreach ($line in Get-Content -LiteralPath ".env") {
+        if ($line -match '^\s*SOURCE_DIR\s*=\s*(.+?)\s*$') { $srcRel = ($Matches[1] -replace '\\', '/') }
+    }
+}
+$migPath = Join-Path (Join-Path $PSScriptRoot $srcRel) "scripts/apply-migrations.ps1"
+if (Test-Path -LiteralPath $migPath) {
+    # 子进程调用：迁移脚本内部的 exit 不会提前终止部署
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $migPath
+    if ($LASTEXITCODE -ne 0) { Die "数据库迁移失败，请检查上方输出（升级前已自动备份到 backups\db\）" }
+    Write-Info "数据库迁移完成"
+} else {
+    Write-Warn2 "未找到迁移脚本：$migPath（跳过；新装通常可用，但升级路径未执行）"
+}
+
+# =============================================================
 # 7/9 启动服务
 # =============================================================
 Write-Step "7/9 启动服务"

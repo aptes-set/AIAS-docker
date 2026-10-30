@@ -286,6 +286,17 @@ services:
     mem_limit: 1024m
     memswap_limit: 1024m
     shm_size: 256m
+    # P0.5 开发挂载：容器跑的就是仓库代码，重建容器不再回退到镜像里的旧代码。
+    # 生产部署请用 docker-compose.yml 原版（无挂载），见 docs/p0/06-P05-ENGINEERING.md
+    volumes:
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/knowledge:/app/knowledge
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/tests:/app/tests
+      - ${SOURCE_DIR:-../sentinel}/ai-platform/data:/app/data
+      # 迁移脚本只读挂载：让"SQL 种子 ↔ 代码目录"的一致性测试能在容器内跑
+      - ${SOURCE_DIR:-../sentinel}/migration:/app/migration:ro
+      # 镜像外手工安装的测试依赖（pytest 等），跨容器重建保留
+      - sentinel_ai_pylibs:/home/appuser/.local
 
   # ---------------- 前端 Nginx ----------------
   frontend:
@@ -326,3 +337,5 @@ volumes:
   redis_data:
   rabbitmq_data:
   qdrant_data:
+  # P0.5：AI 容器内 /home/appuser/.local（pytest 等测试依赖）持久化，重建容器不丢
+  sentinel_ai_pylibs:
