@@ -283,6 +283,11 @@ services:
       SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-http://sandbox-runner:8101}
       # 与 runner 侧 INTERNAL_API_TOKEN 同源，避免两处各自默认值对不上（实测踩过 401）
       SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      # P1：范围/审批/预算默认打开（可用 env 单独关闭）
+      KERNEL_SCOPE_ENABLED: ${KERNEL_SCOPE_ENABLED:-1}
+      KERNEL_APPROVAL_ENABLED: ${KERNEL_APPROVAL_ENABLED:-1}
+      KERNEL_BUDGET_ENABLED: ${KERNEL_BUDGET_ENABLED:-1}
+      KERNEL_BUDGET_MAX_CALLS: ${KERNEL_BUDGET_MAX_CALLS:-0}
       # P4-3：内核出站策略（带 url/host 的工具调用统一检查 + 审计）
       KERNEL_EGRESS_ENABLED: ${KERNEL_EGRESS_ENABLED:-1}
       # A8-5：审批通过后自动重试被挂起的动作（轮询审批状态；拒绝/超时仍交人工）
