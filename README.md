@@ -1,10 +1,13 @@
-# Sentinel-X 6.0 Docker 部署仓库
+# AIAS 7.0 Docker 部署仓库
 
-本仓库承载 Sentinel-X 的全部部署资产：编排文件、一键部署/回滚/健康检查脚本、
+本仓库承载 AIAS 7.0 的全部部署资产：编排文件、一键部署/回滚/健康检查脚本、
 数据库初始化、Prometheus 告警与 Nginx 配置。**业务源码位于独立仓库
 `sentinel/`**，本仓库通过 `.env` 中的 `SOURCE_DIR` 变量引用它。
 
-## 零、一条命令启动（6.0 推荐）
+> 从 Sentinel-X 5.0/6.0 升级到 AIAS 7.0，见源码仓库
+> [docs/upgrade/AIAS_7.0_upgrade.md](../sentinel/docs/upgrade/AIAS_7.0_upgrade.md)。
+
+## 零、一条命令启动（AIAS 7.0 推荐）
 
 ```powershell
 # Windows
@@ -193,8 +196,8 @@ git -C ../projects pull                    # 更新源码仓库
 ./health-check.sh
 ```
 
-升级说明（含 3.0 → 4.0 完整变更清单）见源码仓库
-`docs/upgrade/Sentinel_3.0_to_4.0_upgrade.md`。
+升级说明见源码仓库
+`docs/upgrade/AIAS_7.0_upgrade.md`。
 
 ## 八、备份
 
@@ -208,7 +211,7 @@ docker exec sentinel-mysql sh -c \
 ../projects/scripts/backup-db.sh
 
 # 导出当前镜像（离线归档，可选）
-docker save sentinel-x/backend:4.0 | gzip > backups/images/backend_4.0.tar.gz
+docker save aias/backend:7.0 | gzip > backups/images/backend_7.0.tar.gz
 ```
 
 建议策略：每日定时备份 `backups/db/`，并同步到外部存储；`backups/`、`certs/`、`.env`
@@ -254,5 +257,5 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d prom
 | 端口 80/443 被占用 | `sudo ss -lptn 'sport = :80'` 排查占用进程，或修改 compose 端口映射 |
 | backend 反复重启 | `docker compose logs backend`；多为数据库未就绪或 `.env` 凭据与数据卷不一致 |
 | 首次构建慢 | 正常现象（下载依赖层），后续构建命中缓存 |
-| 构建找不到源码 | 检查 `.env` 的 `SOURCE_DIR` 是否指向含 `sentinel-x/pom.xml` 的目录 |
+| 构建找不到源码 | 检查 `.env` 的 `SOURCE_DIR` 是否指向含 `sentinel/pom.xml` 的目录 |
 | 忘记 admin 密码 | 删除 `mysql_data` 卷重建（**清空业务数据**），或由管理员在库内重置 |

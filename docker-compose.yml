@@ -10,17 +10,17 @@
 #     2. 或手动：cp env/.env.example .env 并修改全部 ChangeMe_ 占位符，
 #        然后执行 docker compose up -d --build
 # =============================================================
-name: sentinel-x
+name: aias
 
 services:
   # ---------------- MySQL 8.0 ----------------
   mysql:
     image: mysql:8.0
-    container_name: sentinel-mysql
+    container_name: aias-mysql
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-SentinelDev_Root_ChangeMe_2026}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-sentinel_x}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-aias}
       MYSQL_USER: ${MYSQL_USER:-sentinel}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # 初始管理员密码：优先使用 BCrypt 哈希（ADMIN_PASSWORD_HASH）；仅提供明文
@@ -58,7 +58,7 @@ services:
   # ---------------- Redis 7 ----------------
   redis:
     image: redis:7-alpine
-    container_name: sentinel-redis
+    container_name: aias-redis
     restart: unless-stopped
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}", "--appendonly", "yes"]
     volumes:
@@ -79,7 +79,7 @@ services:
   # ---------------- RabbitMQ 3 ----------------
   rabbitmq:
     image: rabbitmq:3-management-alpine
-    container_name: sentinel-rabbitmq
+    container_name: aias-rabbitmq
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
@@ -105,13 +105,13 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x
-    image: sentinel-x/backend:4.0
-    container_name: sentinel-backend
+    image: aias/backend:7.0
+    container_name: aias-backend
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # 数据源（覆盖 application.yml 默认值）
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-sentinel_x}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-aias}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-sentinel}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # Redis
@@ -171,8 +171,8 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
-    image: sentinel-x/engine:4.0
-    container_name: sentinel-engine
+    image: aias/engine:7.0
+    container_name: aias-engine
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
@@ -218,7 +218,7 @@ services:
   # 自动降级为规则引擎/知识库摘录，功能仍可用
   qdrant:
     image: qdrant/qdrant:v1.12.4
-    container_name: sentinel-qdrant
+    container_name: aias-qdrant
     restart: unless-stopped
     volumes:
       - qdrant_data:/qdrant/storage
@@ -233,8 +233,8 @@ services:
     build:
       context: ${SOURCE_DIR:-../sentinel}/ai-platform
       dockerfile: Dockerfile
-    image: sentinel-x/ai-platform:4.0
-    container_name: sentinel-ai
+    image: aias/ai-platform:7.0
+    container_name: aias-ai
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
@@ -329,8 +329,8 @@ services:
     build:
       context: ${SOURCE_DIR:-../sentinel}/ai-platform
       dockerfile: docker/Dockerfile.runner
-    image: sentinel-x/sandbox-runner:4.0
-    container_name: sentinel-sandbox
+    image: aias/sandbox-runner:7.0
+    container_name: aias-sandbox
     restart: unless-stopped
     privileged: true
     user: "0:0"
@@ -375,8 +375,8 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
-    image: sentinel-x/frontend:4.0
-    container_name: sentinel-frontend
+    image: aias/frontend:7.0
+    container_name: aias-frontend
     restart: unless-stopped
     ports:
       - "80:80"
@@ -399,24 +399,30 @@ services:
 
 networks:
   sentinel-net:
-    driver: bridge
+    external: true
     name: sentinel-net
   # P4-1：只有 ai-platform 与 sandbox-runner 加入；其他服务看不到 runner
   sx-sandbox-net:
-    driver: bridge
+    external: true
     name: sx-sandbox-net
   # P4-6：靶场目标网络。授权靶标（如 sx-lab-web）与 runner 加入；
   # 沙箱的代理因此能访问目标，但 runner 仍不在 sentinel-net 上。
   sx-egress-net:
-    driver: bridge
+    external: true
     name: sx-egress-net
 
 volumes:
   mysql_data:
+    name: aias_mysql_data
   redis_data:
+    name: aias_redis_data
   rabbitmq_data:
+    name: aias_rabbitmq_data
   qdrant_data:
+    name: aias_qdrant_data
   # P0.5：AI 容器内 /home/appuser/.local（pytest 等测试依赖）持久化，重建容器不丢
   sentinel_ai_pylibs:
+    name: aias_ai_pylibs
   # P4-1：任务级沙箱的 overlay upper（每个任务一个目录，任务销毁即删）
   sx_task_workspaces:
+    name: aias_task_workspaces
