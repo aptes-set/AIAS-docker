@@ -1,14 +1,14 @@
 # =============================================================
-# Sentinel-X V4.0 一键部署编排（独立 Docker 部署仓库）
+# Sentinel-X V4.0 涓€閿儴缃茬紪鎺掞紙鐙珛 Docker 閮ㄧ讲浠撳簱锛?
 #
-# 目录约定：
-#   - 本文件位于 sentinel-docker/（部署仓库）
-#   - 源码位于 projects/（源码仓库），经 SOURCE_DIR 指向
-#     默认 ../projects；源码仓库内嵌部署时用 SOURCE_DIR=..
-#   - 用法：
-#     1. ./deploy.sh （推荐，自动完成全部步骤）
-#     2. 或手动：cp env/.env.example .env 并修改全部 ChangeMe_ 占位符，
-#        然后执行 docker compose up -d --build
+# 鐩綍绾﹀畾锛?
+#   - 鏈枃浠朵綅浜?sentinel-docker/锛堥儴缃蹭粨搴擄級
+#   - 婧愮爜浣嶄簬 projects/锛堟簮鐮佷粨搴擄級锛岀粡 SOURCE_DIR 鎸囧悜
+#     榛樿 ../projects锛涙簮鐮佷粨搴撳唴宓岄儴缃叉椂鐢?SOURCE_DIR=..
+#   - 鐢ㄦ硶锛?
+#     1. ./deploy.sh 锛堟帹鑽愶紝鑷姩瀹屾垚鍏ㄩ儴姝ラ锛?
+#     2. 鎴栨墜鍔細cp env/.env.example .env 骞朵慨鏀瑰叏閮?ChangeMe_ 鍗犱綅绗︼紝
+#        鐒跺悗鎵ц docker compose up -d --build
 # =============================================================
 name: aias
 
@@ -23,8 +23,8 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-aias}
       MYSQL_USER: ${MYSQL_USER:-sentinel}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
-      # 初始管理员密码：优先使用 BCrypt 哈希（ADMIN_PASSWORD_HASH）；仅提供明文
-      # ADMIN_PASSWORD 时，MySQL 初始化写入占位密码、backend 启动时自动重哈希
+      # 鍒濆绠＄悊鍛樺瘑鐮侊細浼樺厛浣跨敤 BCrypt 鍝堝笇锛圓DMIN_PASSWORD_HASH锛夛紱浠呮彁渚涙槑鏂?
+      # ADMIN_PASSWORD 鏃讹紝MySQL 鍒濆鍖栧啓鍏ュ崰浣嶅瘑鐮併€乥ackend 鍚姩鏃惰嚜鍔ㄩ噸鍝堝笇
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       TZ: ${TZ:-Asia/Shanghai}
@@ -43,7 +43,7 @@ services:
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./mysql/90-admin-user.sh:/docker-entrypoint-initdb.d/90-admin-user.sh:ro
     ports:
-      # 本机调试/后端单测直连：只绑回环，用 3307 避开宿主可能存在的 3306
+      # 鏈満璋冭瘯/鍚庣鍗曟祴鐩磋繛锛氬彧缁戝洖鐜紝鐢?3307 閬垮紑瀹夸富鍙兘瀛樺湪鐨?3306
       - "127.0.0.1:3307:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
@@ -53,7 +53,7 @@ services:
       start_period: 40s
     networks:
       - sentinel-net
-    # 未映射宿主机端口：仅限 sentinel-net 内部访问
+    # 鏈槧灏勫涓绘満绔彛锛氫粎闄?sentinel-net 鍐呴儴璁块棶
 
   # ---------------- Redis 7 ----------------
   redis:
@@ -63,7 +63,7 @@ services:
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
-      # 本机调试需要直连 Redis 时，取消下一行注释（仅绑定 127.0.0.1）
+      # 鏈満璋冭瘯闇€瑕佺洿杩?Redis 鏃讹紝鍙栨秷涓嬩竴琛屾敞閲婏紙浠呯粦瀹?127.0.0.1锛?
       # - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep -q PONG"]
@@ -87,7 +87,7 @@ services:
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:-/}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
-      # 需要临时访问管理控制台（15672）时，取消下一行注释（仅绑定 127.0.0.1）
+      # 闇€瑕佷复鏃惰闂鐞嗘帶鍒跺彴锛?5672锛夋椂锛屽彇娑堜笅涓€琛屾敞閲婏紙浠呯粦瀹?127.0.0.1锛?
       # - "127.0.0.1:15672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -98,7 +98,7 @@ services:
     networks:
       - sentinel-net
 
-  # ---------------- 后端 Spring Boot ----------------
+  # ---------------- 鍚庣 Spring Boot ----------------
   backend:
     build:
       context: ${SOURCE_DIR:-../sentinel}/backend
@@ -110,7 +110,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      # 数据源（覆盖 application.yml 默认值）
+      # 鏁版嵁婧愶紙瑕嗙洊 application.yml 榛樿鍊硷級
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-aias}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-sentinel}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
@@ -118,30 +118,30 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}
-      # RabbitMQ（application.yml 原生读取 RABBITMQ_* 变量）
+      # RabbitMQ锛坅pplication.yml 鍘熺敓璇诲彇 RABBITMQ_* 鍙橀噺锛?
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
-      # JWT / CORS / RabbitMQ vhost 等无环境变量形态的配置，统一经 SPRING_APPLICATION_JSON 注入
+      # JWT / CORS / RabbitMQ vhost 绛夋棤鐜鍙橀噺褰㈡€佺殑閰嶇疆锛岀粺涓€缁?SPRING_APPLICATION_JSON 娉ㄥ叆
       SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET:-SentinelDev_Jwt_ChangeMe_32bytes_minimum_2026}","access-expire-time":${JWT_ACCESS_EXPIRE:-1800000},"refresh-expire-time":${JWT_REFRESH_EXPIRE:-604800000}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,https://127.0.0.1,http://127.0.0.1,http://localhost:3000}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST:-/}"}}}'
-      # Actuator：暴露健康检查与 Prometheus 指标端点
+      # Actuator锛氭毚闇插仴搴锋鏌ヤ笌 Prometheus 鎸囨爣绔偣
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
       MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
-      # 管理员占位密码重哈希（AdminPasswordInitializer）：与 MySQL 初始化注入的
-      # ADMIN_PASSWORD 一致时，启动时自动将占位密码转换为 BCrypt 摘要
+      # 绠＄悊鍛樺崰浣嶅瘑鐮侀噸鍝堝笇锛圓dminPasswordInitializer锛夛細涓?MySQL 鍒濆鍖栨敞鍏ョ殑
+      # ADMIN_PASSWORD 涓€鑷存椂锛屽惎鍔ㄦ椂鑷姩灏嗗崰浣嶅瘑鐮佽浆鎹负 BCrypt 鎽樿
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      # AI 中台地址（AI 未启用时代理接口返回友好错误，不影响其他功能）
+      # AI 涓彴鍦板潃锛圓I 鏈惎鐢ㄦ椂浠ｇ悊鎺ュ彛杩斿洖鍙嬪ソ閿欒锛屼笉褰卞搷鍏朵粬鍔熻兘锛?
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       AI_RATE_LIMIT_PER_MINUTE: ${AI_RATE_LIMIT_PER_MINUTE:-240}
-      # 爬虫内网目标默认拒绝；授权内网靶场显式设 true
+      # 鐖櫕鍐呯綉鐩爣榛樿鎷掔粷锛涙巿鏉冨唴缃戦澏鍦烘樉寮忚 true
       CRAWLER_ALLOW_INTERNAL: ${CRAWLER_ALLOW_INTERNAL:-false}
-      # JVM 调优：2 核 3.5G 环境显式限制堆，避免 MaxRAMPercentage 在无限制容器下按宿主机算
+      # JVM 璋冧紭锛? 鏍?3.5G 鐜鏄惧紡闄愬埗鍫嗭紝閬垮厤 MaxRAMPercentage 鍦ㄦ棤闄愬埗瀹瑰櫒涓嬫寜瀹夸富鏈虹畻
       JAVA_OPTS: "-Xms256m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
-      # 仅绑定本机回环：供外部 Prometheus 抓取 /actuator/prometheus 及本机调试
+      # 浠呯粦瀹氭湰鏈哄洖鐜細渚涘閮?Prometheus 鎶撳彇 /actuator/prometheus 鍙婃湰鏈鸿皟璇?
       - "127.0.0.1:8080:8080"
     depends_on:
       mysql:
@@ -150,7 +150,7 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      # AI 中台（五维一体研判体系）：未就绪时后端代理接口返回友好错误，不阻断启动
+      # AI 涓彴锛堜簲缁翠竴浣撶爺鍒や綋绯伙級锛氭湭灏辩华鏃跺悗绔唬鐞嗘帴鍙ｈ繑鍥炲弸濂介敊璇紝涓嶉樆鏂惎鍔?
       ai-platform:
         condition: service_started
     healthcheck:
@@ -164,7 +164,7 @@ services:
     mem_limit: 1024m
     memswap_limit: 1024m
 
-  # ---------------- 扫描引擎 Python ----------------
+  # ---------------- 鎵弿寮曟搸 Python ----------------
   engine:
     build:
       context: ${SOURCE_DIR:-../sentinel}/engine
@@ -176,7 +176,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      # RabbitMQ（对应引擎 config.py）
+      # RabbitMQ锛堝搴斿紩鎿?config.py锛?
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
@@ -188,16 +188,16 @@ services:
       REDIS_PORT: "6379"
       REDIS_DB: "0"
       REDIS_PASSWORD: ${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}
-      # 引擎运行参数
+      # 寮曟搸杩愯鍙傛暟
       MAX_WORKERS: ${MAX_WORKERS:-5}
       TASK_TIMEOUT: ${TASK_TIMEOUT:-0}
       SANDBOX_ENABLED: ${SANDBOX_ENABLED:-true}
       SANDBOX_PLUGIN_TIMEOUT: "600"
       SANDBOX_MAX_MEMORY_MB: ${SANDBOX_MAX_MEMORY_MB:-512}
       SANDBOX_CPU_SECONDS: "900"
-      # SSL/TLS 安全策略：默认安全模式（校验证书）；仅授权测试环境显式开启
+      # SSL/TLS 瀹夊叏绛栫暐锛氶粯璁ゅ畨鍏ㄦā寮忥紙鏍￠獙璇佷功锛夛紱浠呮巿鏉冩祴璇曠幆澧冩樉寮忓紑鍚?
       ALLOW_INSECURE_SSL: ${ALLOW_INSECURE_SSL:-false}
-      # AI 中台辅助研判（授权渗透 AI 增强）：AI 未启用时引擎自动关闭该功能（fail-open）
+      # AI 涓彴杈呭姪鐮斿垽锛堟巿鏉冩笚閫?AI 澧炲己锛夛細AI 鏈惎鐢ㄦ椂寮曟搸鑷姩鍏抽棴璇ュ姛鑳斤紙fail-open锛?
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
     depends_on:
       mysql:
@@ -206,26 +206,26 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      # AI 中台（授权渗透 AI 增强 / AI 黑盒数据流追踪）：不可用时引擎 fail-open
+      # AI 涓彴锛堟巿鏉冩笚閫?AI 澧炲己 / AI 榛戠洅鏁版嵁娴佽拷韪級锛氫笉鍙敤鏃跺紩鎿?fail-open
       ai-platform:
         condition: service_started
     networks:
       - sentinel-net
 
-  # ---------------- AI 中台 + Qdrant 向量库（默认随一键部署启动） ----------------
-  # 五维一体研判体系（开发者思维库 / 人工研判信号化 / 黑盒数据流追踪 / 心理学研判 /
-  # 自进化知识库）全部依赖本服务；未配置 OPENAI_API_KEY 时 LLM 相关接口
-  # 自动降级为规则引擎/知识库摘录，功能仍可用
+  # ---------------- AI 涓彴 + Qdrant 鍚戦噺搴擄紙榛樿闅忎竴閿儴缃插惎鍔級 ----------------
+  # 浜旂淮涓€浣撶爺鍒や綋绯伙紙寮€鍙戣€呮€濈淮搴?/ 浜哄伐鐮斿垽淇″彿鍖?/ 榛戠洅鏁版嵁娴佽拷韪?/ 蹇冪悊瀛︾爺鍒?/
+  # 鑷繘鍖栫煡璇嗗簱锛夊叏閮ㄤ緷璧栨湰鏈嶅姟锛涙湭閰嶇疆 OPENAI_API_KEY 鏃?LLM 鐩稿叧鎺ュ彛
+  # 鑷姩闄嶇骇涓鸿鍒欏紩鎿?鐭ヨ瘑搴撴憳褰曪紝鍔熻兘浠嶅彲鐢?
   qdrant:
     image: qdrant/qdrant:v1.12.4
     container_name: aias-qdrant
     restart: unless-stopped
     volumes:
       - qdrant_data:/qdrant/storage
-      # 本机调试需要直连 Qdrant 控制台/Dashboard 时，取消下一行注释（仅绑定 127.0.0.1）
+      # 鏈満璋冭瘯闇€瑕佺洿杩?Qdrant 鎺у埗鍙?Dashboard 鏃讹紝鍙栨秷涓嬩竴琛屾敞閲婏紙浠呯粦瀹?127.0.0.1锛?
       # - "127.0.0.1:6333:6333"
-    # 不配置 healthcheck（镜像不含 curl/wget，bash 可用性随镜像版本变化）；
-    # ai-platform 启动时对 Qdrant 做重试等待（见 app/main.py lifespan），就绪前降级内存索引
+    # 涓嶉厤缃?healthcheck锛堥暅鍍忎笉鍚?curl/wget锛宐ash 鍙敤鎬ч殢闀滃儚鐗堟湰鍙樺寲锛夛紱
+    # ai-platform 鍚姩鏃跺 Qdrant 鍋氶噸璇曠瓑寰咃紙瑙?app/main.py lifespan锛夛紝灏辩华鍓嶉檷绾у唴瀛樼储寮?
     networks:
       - sentinel-net
 
@@ -238,7 +238,7 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      # LLM（OpenAI 兼容接口；凭据仅经环境变量注入，禁止写入镜像/源码）
+      # LLM锛圤penAI 鍏煎鎺ュ彛锛涘嚟鎹粎缁忕幆澧冨彉閲忔敞鍏ワ紝绂佹鍐欏叆闀滃儚/婧愮爜锛?
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
@@ -247,12 +247,12 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
-      # 内网鉴权：1=强制校验 X-Internal-Token（生产默认开启）
+      # 鍐呯綉閴存潈锛?=寮哄埗鏍￠獙 X-Internal-Token锛堢敓浜ч粯璁ゅ紑鍚級
       AI_REQUIRE_INTERNAL_TOKEN: ${AI_REQUIRE_INTERNAL_TOKEN:-1}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
       LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
-      # Mission Control 预算（性能/深度可调）
+      # Mission Control 棰勭畻锛堟€ц兘/娣卞害鍙皟锛?
       AI_MAX_EXPLOITS_CTF: ${AI_MAX_EXPLOITS_CTF:-12}
       AI_MAX_EXPLOITS_RESEARCH: ${AI_MAX_EXPLOITS_RESEARCH:-8}
       AI_MAX_EXPLOITS_PENTEST: ${AI_MAX_EXPLOITS_PENTEST:-6}
@@ -260,37 +260,37 @@ services:
       AI_MAX_BRANCHES_DEFAULT: ${AI_MAX_BRANCHES_DEFAULT:-6}
       AI_ENGINE_TIMEOUT: ${AI_ENGINE_TIMEOUT:-25}
       AI_FLAG_MAX_PROBES: ${AI_FLAG_MAX_PROBES:-120}
-      # Qdrant 向量库（compose 内网互通；AI 服务连接失败自动降级进程内索引）
+      # Qdrant 鍚戦噺搴擄紙compose 鍐呯綉浜掗€氾紱AI 鏈嶅姟杩炴帴澶辫触鑷姩闄嶇骇杩涚▼鍐呯储寮曪級
       QDRANT_URL: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:-}
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-sentinel_knowledge}
-      # Redis 复用主栈实例（独立逻辑库 1，与后端缓存隔离；不可用时降级进程内缓存）
+      # Redis 澶嶇敤涓绘爤瀹炰緥锛堢嫭绔嬮€昏緫搴?1锛屼笌鍚庣缂撳瓨闅旂锛涗笉鍙敤鏃堕檷绾ц繘绋嬪唴缂撳瓨锛?
       REDIS_URL: redis://:${REDIS_PASSWORD:-SentinelDev_Redis_ChangeMe_2026}@redis:6379/1
       CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-3600}
-      # 知识库目录（镜像内预置示例文档；扩展见 ai-platform/knowledge/README.md）
+      # 鐭ヨ瘑搴撶洰褰曪紙闀滃儚鍐呴缃ず渚嬫枃妗ｏ紱鎵╁睍瑙?ai-platform/knowledge/README.md锛?
       KNOWLEDGE_DIR: knowledge
-      # Agent 调 backend REST 接口（爬虫等）的内网地址
+      # Agent 璋?backend REST 鎺ュ彛锛堢埇铏瓑锛夌殑鍐呯綉鍦板潃
       BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
-      # 并发限制（LLM 调用信号量）
+      # 骞跺彂闄愬埗锛圠LM 璋冪敤淇″彿閲忥級
       ANALYZE_CONCURRENCY: ${ANALYZE_CONCURRENCY:-4}
       CHAT_CONCURRENCY: ${CHAT_CONCURRENCY:-8}
-      # execute_code 沙箱：默认 fail-closed；单租户靶场确需无网隔离时可显式设为 1
+      # execute_code 娌欑锛氶粯璁?fail-closed锛涘崟绉熸埛闈跺満纭渶鏃犵綉闅旂鏃跺彲鏄惧紡璁句负 1
       SANDBOX_STRICT: ${SANDBOX_STRICT:-1}
       SANDBOX_ALLOW_UNISOLATED: ${SANDBOX_ALLOW_UNISOLATED:-0}
-      # P4-1（ADR-007）：runner = 任务级 bwrap 命名空间沙箱（可装包/编译）；
-      # process = 旧单次 subprocess（默认，行为不变）。切换只改这一行。
+      # P4-1锛圓DR-007锛夛細runner = 浠诲姟绾?bwrap 鍛藉悕绌洪棿娌欑锛堝彲瑁呭寘/缂栬瘧锛夛紱
+      # process = 鏃у崟娆?subprocess锛堥粯璁わ紝琛屼负涓嶅彉锛夈€傚垏鎹㈠彧鏀硅繖涓€琛屻€?
       SANDBOX_BACKEND: ${SANDBOX_BACKEND:-runner}
       SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-http://sandbox-runner:8101}
-      # 与 runner 侧 INTERNAL_API_TOKEN 同源，避免两处各自默认值对不上（实测踩过 401）
+      # 涓?runner 渚?INTERNAL_API_TOKEN 鍚屾簮锛岄伩鍏嶄袱澶勫悇鑷粯璁ゅ€煎涓嶄笂锛堝疄娴嬭俯杩?401锛?
       SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
-      # P1：范围/审批/预算默认打开（可用 env 单独关闭）
+      # P1锛氳寖鍥?瀹℃壒/棰勭畻榛樿鎵撳紑锛堝彲鐢?env 鍗曠嫭鍏抽棴锛?
       KERNEL_SCOPE_ENABLED: ${KERNEL_SCOPE_ENABLED:-1}
       KERNEL_APPROVAL_ENABLED: ${KERNEL_APPROVAL_ENABLED:-1}
       KERNEL_BUDGET_ENABLED: ${KERNEL_BUDGET_ENABLED:-1}
       KERNEL_BUDGET_MAX_CALLS: ${KERNEL_BUDGET_MAX_CALLS:-0}
-      # P4-3：内核出站策略（带 url/host 的工具调用统一检查 + 审计）
+      # P4-3锛氬唴鏍稿嚭绔欑瓥鐣ワ紙甯?url/host 鐨勫伐鍏疯皟鐢ㄧ粺涓€妫€鏌?+ 瀹¤锛?
       KERNEL_EGRESS_ENABLED: ${KERNEL_EGRESS_ENABLED:-1}
-      # A8-5：审批通过后自动重试被挂起的动作（轮询审批状态；拒绝/超时仍交人工）
+      # A8-5锛氬鎵归€氳繃鍚庤嚜鍔ㄩ噸璇曡鎸傝捣鐨勫姩浣滐紙杞瀹℃壒鐘舵€侊紱鎷掔粷/瓒呮椂浠嶄氦浜哄伐锛?
       APPROVAL_AUTO_RESUME: ${APPROVAL_AUTO_RESUME:-1}
       APPROVAL_RESUME_TIMEOUT: ${APPROVAL_RESUME_TIMEOUT:-120}
       AUDIT_LOG_DIR: ${AUDIT_LOG_DIR:-data/audit}
@@ -303,28 +303,28 @@ services:
         condition: service_started
     networks:
       - sentinel-net
-      # 只用于调 sandbox-runner；runner 不在 sentinel-net 上
+      # 鍙敤浜庤皟 sandbox-runner锛況unner 涓嶅湪 sentinel-net 涓?
       - sx-sandbox-net
     mem_limit: 1024m
     memswap_limit: 1024m
     shm_size: 256m
-    # P0.5 开发挂载：容器跑的就是仓库代码，重建容器不再回退到镜像里的旧代码。
-    # 生产部署请用 docker-compose.yml 原版（无挂载），见 docs/p0/06-P05-ENGINEERING.md
+    # P0.5 寮€鍙戞寕杞斤細瀹瑰櫒璺戠殑灏辨槸浠撳簱浠ｇ爜锛岄噸寤哄鍣ㄤ笉鍐嶅洖閫€鍒伴暅鍍忛噷鐨勬棫浠ｇ爜銆?
+    # 鐢熶骇閮ㄧ讲璇风敤 docker-compose.yml 鍘熺増锛堟棤鎸傝浇锛夛紝瑙?docs/p0/06-P05-ENGINEERING.md
     volumes:
       - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app
       - ${SOURCE_DIR:-../sentinel}/ai-platform/knowledge:/app/knowledge
       - ${SOURCE_DIR:-../sentinel}/ai-platform/tests:/app/tests
-      # 版本约束测试要读仓库里的 requirements（镜像里的是构建时快照）
+      # 鐗堟湰绾︽潫娴嬭瘯瑕佽浠撳簱閲岀殑 requirements锛堥暅鍍忛噷鐨勬槸鏋勫缓鏃跺揩鐓э級
       - ${SOURCE_DIR:-../sentinel}/ai-platform/requirements.txt:/app/requirements.txt:ro
       - ${SOURCE_DIR:-../sentinel}/ai-platform/data:/app/data
-      # 迁移脚本只读挂载：让"SQL 种子 ↔ 代码目录"的一致性测试能在容器内跑
+      # 杩佺Щ鑴氭湰鍙鎸傝浇锛氳"SQL 绉嶅瓙 鈫?浠ｇ爜鐩綍"鐨勪竴鑷存€ф祴璇曡兘鍦ㄥ鍣ㄥ唴璺?
       - ${SOURCE_DIR:-../sentinel}/migration:/app/migration:ro
-      # 镜像外手工安装的测试依赖（pytest 等），跨容器重建保留
+      # 闀滃儚澶栨墜宸ュ畨瑁呯殑娴嬭瘯渚濊禆锛坧ytest 绛夛級锛岃法瀹瑰櫒閲嶅缓淇濈暀
       - sentinel_ai_pylibs:/home/appuser/.local
 
-  # ---------------- P4-1 任务级沙箱执行者（ADR-007） ----------------
-  # 为什么单独一个服务：创建命名空间 + 挂 overlayfs 需要 root+privileged，
-  # 而 ai 服务必须保持 appuser。它只接受 token 鉴权的 4 个接口，且不在 sentinel-net 上。
+  # ---------------- P4-1 浠诲姟绾ф矙绠辨墽琛岃€咃紙ADR-007锛?----------------
+  # 涓轰粈涔堝崟鐙竴涓湇鍔★細鍒涘缓鍛藉悕绌洪棿 + 鎸?overlayfs 闇€瑕?root+privileged锛?
+  # 鑰?ai 鏈嶅姟蹇呴』淇濇寔 appuser銆傚畠鍙帴鍙?token 閴存潈鐨?4 涓帴鍙ｏ紝涓斾笉鍦?sentinel-net 涓娿€?
   sandbox-runner:
     build:
       context: ${SOURCE_DIR:-../sentinel}/ai-platform
@@ -341,34 +341,34 @@ services:
       SANDBOX_MAX_TASKS: ${SANDBOX_MAX_TASKS:-8}
       SANDBOX_TTL_SECONDS: ${SANDBOX_TTL_SECONDS:-86400}
       SANDBOX_MAX_TIMEOUT: ${SANDBOX_MAX_TIMEOUT:-1200}
-      # P4-2：每次执行前自动快照哪一层（none/work/root/all）。work 便宜，root 含装包结果可能很大
+      # P4-2锛氭瘡娆℃墽琛屽墠鑷姩蹇収鍝竴灞傦紙none/work/root/all锛夈€倃ork 渚垮疁锛宺oot 鍚鍖呯粨鏋滃彲鑳藉緢澶?
       SANDBOX_SNAPSHOT_BEFORE: ${SANDBOX_SNAPSHOT_BEFORE:-work}
       SANDBOX_SNAPSHOT_KEEP: ${SANDBOX_SNAPSHOT_KEEP:-5}
-      # P4-3：唯一出口。iptables 只放行代理 uid，沙箱只能走本任务代理；代理按白名单放行
+      # P4-3锛氬敮涓€鍑哄彛銆俰ptables 鍙斁琛屼唬鐞?uid锛屾矙绠卞彧鑳借蛋鏈换鍔′唬鐞嗭紱浠ｇ悊鎸夌櫧鍚嶅崟鏀捐
       SANDBOX_EGRESS_ENABLED: ${SANDBOX_EGRESS_ENABLED:-1}
       SANDBOX_EGRESS_UID: ${SANDBOX_EGRESS_UID:-1500}
       SANDBOX_EGRESS_PORT_BASE: ${SANDBOX_EGRESS_PORT_BASE:-8900}
       SANDBOX_EGRESS_ALLOW: ${SANDBOX_EGRESS_ALLOW:-mirrors.aliyun.com,deb.debian.org,security.debian.org}
-      # 沙箱内 apt 源：本机直连 deb.debian.org 下大包会超时/断流（实测 10MB 卡 460s），
-      # 换成阿里云镜像；要改回官方源把这一行删掉或设 SANDBOX_APT_MIRROR=http://deb.debian.org/debian
+      # 娌欑鍐?apt 婧愶細鏈満鐩磋繛 deb.debian.org 涓嬪ぇ鍖呬細瓒呮椂/鏂祦锛堝疄娴?10MB 鍗?460s锛夛紝
+      # 鎹㈡垚闃块噷浜戦暅鍍忥紱瑕佹敼鍥炲畼鏂规簮鎶婅繖涓€琛屽垹鎺夋垨璁?SANDBOX_APT_MIRROR=http://deb.debian.org/debian
       SANDBOX_APT_MIRROR: ${SANDBOX_APT_MIRROR:-https://mirrors.aliyun.com/debian}
     volumes:
-      # overlay 的 upperdir 必须落在卷上（容器 overlay 根不允许作 upper，实测报错）
+      # overlay 鐨?upperdir 蹇呴』钀藉湪鍗蜂笂锛堝鍣?overlay 鏍逛笉鍏佽浣?upper锛屽疄娴嬫姤閿欙級
       - sx_task_workspaces:/var/lib/sentinel/tasks
-      # P0.5 开发挂载：与 ai 同源；只读挂载，减少写入面
+      # P0.5 寮€鍙戞寕杞斤細涓?ai 鍚屾簮锛涘彧璇绘寕杞斤紝鍑忓皯鍐欏叆闈?
       - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app:ro
-      # P5：离线资产（ghidra/rizin/foundry/wordlists/wheels），只读；没有目录也不影响启动
+      # P5锛氱绾胯祫浜э紙ghidra/rizin/foundry/wordlists/wheels锛夛紝鍙锛涙病鏈夌洰褰曚篃涓嶅奖鍝嶅惎鍔?
       - ${SOURCE_DIR:-../sentinel}/artifacts:/artifacts:ro
     networks:
       - sx-sandbox-net
-      # P4-6：靶场目标网络（只有靶标与 runner 加入）。runner 仍不在 sentinel-net，
-      # 因此摸不到 backend/mysql/redis，但沙箱代理能到 sx-lab-web 等授权目标。
+      # P4-6锛氶澏鍦虹洰鏍囩綉缁滐紙鍙湁闈舵爣涓?runner 鍔犲叆锛夈€俽unner 浠嶄笉鍦?sentinel-net锛?
+      # 鍥犳鎽镐笉鍒?backend/mysql/redis锛屼絾娌欑浠ｇ悊鑳藉埌 sx-lab-web 绛夋巿鏉冪洰鏍囥€?
       - sx-egress-net
     mem_limit: 4096m
     memswap_limit: 4096m
     shm_size: 512m
 
-  # ---------------- 前端 Nginx ----------------
+  # ---------------- 鍓嶇 Nginx ----------------
   frontend:
     build:
       context: ${SOURCE_DIR:-../sentinel}/frontend
@@ -382,10 +382,10 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # 正式 TLS 证书放 ./certs/fullchain.pem 与 ./certs/privkey.pem；
-      # 缺失时容器会自动生成自签名证书（仅供测试）
+      # 姝ｅ紡 TLS 璇佷功鏀?./certs/fullchain.pem 涓?./certs/privkey.pem锛?
+      # 缂哄け鏃跺鍣ㄤ細鑷姩鐢熸垚鑷鍚嶈瘉涔︼紙浠呬緵娴嬭瘯锛?
       - ./certs:/etc/nginx/certs
-      # 运行时 Nginx 配置覆盖（部署仓库 nginx/nginx.conf；修改后 restart frontend 生效）
+      # 杩愯鏃?Nginx 閰嶇疆瑕嗙洊锛堥儴缃蹭粨搴?nginx/nginx.conf锛涗慨鏀瑰悗 restart frontend 鐢熸晥锛?
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       backend:
@@ -393,20 +393,20 @@ services:
     networks:
       - sentinel-net
 
-  # ---------------- 可选监控（由 docker-compose.monitoring.yml 提供） ----------------
-  # 启用步骤见 README「监控告警」章节：
+  # ---------------- 鍙€夌洃鎺э紙鐢?docker-compose.monitoring.yml 鎻愪緵锛?----------------
+  # 鍚敤姝ラ瑙?README銆岀洃鎺у憡璀︺€嶇珷鑺傦細
   #   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d prometheus grafana
 
 networks:
   sentinel-net:
     external: true
     name: sentinel-net
-  # P4-1：只有 ai-platform 与 sandbox-runner 加入；其他服务看不到 runner
+  # P4-1锛氬彧鏈?ai-platform 涓?sandbox-runner 鍔犲叆锛涘叾浠栨湇鍔＄湅涓嶅埌 runner
   sx-sandbox-net:
     external: true
     name: sx-sandbox-net
-  # P4-6：靶场目标网络。授权靶标（如 sx-lab-web）与 runner 加入；
-  # 沙箱的代理因此能访问目标，但 runner 仍不在 sentinel-net 上。
+  # P4-6锛氶澏鍦虹洰鏍囩綉缁溿€傛巿鏉冮澏鏍囷紙濡?sx-lab-web锛変笌 runner 鍔犲叆锛?
+  # 娌欑鐨勪唬鐞嗗洜姝よ兘璁块棶鐩爣锛屼絾 runner 浠嶄笉鍦?sentinel-net 涓娿€?
   sx-egress-net:
     external: true
     name: sx-egress-net
@@ -420,9 +420,9 @@ volumes:
     name: aias_rabbitmq_data
   qdrant_data:
     name: aias_qdrant_data
-  # P0.5：AI 容器内 /home/appuser/.local（pytest 等测试依赖）持久化，重建容器不丢
+  # P0.5锛欰I 瀹瑰櫒鍐?/home/appuser/.local锛坧ytest 绛夋祴璇曚緷璧栵級鎸佷箙鍖栵紝閲嶅缓瀹瑰櫒涓嶄涪
   sentinel_ai_pylibs:
     name: aias_ai_pylibs
-  # P4-1：任务级沙箱的 overlay upper（每个任务一个目录，任务销毁即删）
+  # P4-1锛氫换鍔＄骇娌欑鐨?overlay upper锛堟瘡涓换鍔′竴涓洰褰曪紝浠诲姟閿€姣佸嵆鍒狅級
   sx_task_workspaces:
     name: aias_task_workspaces
