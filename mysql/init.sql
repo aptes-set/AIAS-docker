@@ -1173,6 +1173,8 @@ CREATE TABLE IF NOT EXISTS `approval_request` (
   `risk_level` varchar(16) NOT NULL DEFAULT 'high',
   `payload` json DEFAULT NULL COMMENT '计划快照 + 待执行参数（已脱敏）',
   `status` varchar(16) NOT NULL DEFAULT 'pending' COMMENT 'pending|approved|rejected|expired',
+  `scope` varchar(16) NOT NULL DEFAULT 'once' COMMENT 'once|task',
+  `consumed_at` datetime DEFAULT NULL COMMENT 'once 审批被消费的时间',
   `decided_by` bigint DEFAULT NULL,
   `decided_at` datetime DEFAULT NULL,
   `reason` varchar(512) DEFAULT NULL,
@@ -1183,6 +1185,7 @@ CREATE TABLE IF NOT EXISTS `approval_request` (
   KEY `idx_appr_user` (`user_id`),
   KEY `idx_appr_expire` (`status`,`expires_at`),
   CONSTRAINT `ck_appr_status` CHECK (`status` IN ('pending','approved','rejected','expired')),
+  CONSTRAINT `ck_appr_scope` CHECK (`scope` IN ('once','task')),
   CONSTRAINT `ck_appr_risk` CHECK (`risk_level` IN ('low','medium','high','critical'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='P1 高风险动作审批；未批准的 high/critical 原语不得执行';
@@ -1695,4 +1698,8 @@ ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `payload`=VALUES(`payload`), `ver
 
 INSERT INTO `schema_migrations` (`version`,`note`)
 VALUES ('V15','P4：Gadget 目录（9 条，浏览器）')
+ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
+
+-- V16（P1 审批作用域）— approval_request DDL 已含 scope/consumed_at
+INSERT INTO `schema_migrations` (`version`,`note`) VALUES ('V16','P1：审批作用域 once/task + 消费时间')
 ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
