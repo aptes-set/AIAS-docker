@@ -147,6 +147,7 @@ CREATE TABLE `knowledge_contribution` (
   `ai_analysis_result` text COLLATE utf8mb4_unicode_ci COMMENT 'Ai Analysis Result',
   `expert_confirmation` tinyint NOT NULL DEFAULT '0' COMMENT 'Expert Confirmation',
   `status` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pending' COMMENT 'Status',
+  `quality_score` decimal(4,3) DEFAULT NULL COMMENT '自动质量评分 [0,1]',
   `reject_reason` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Reject Reason',
   `qdrant_ingested` tinyint NOT NULL DEFAULT '0' COMMENT 'Qdrant Ingested',
   `ingest_result` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Ingest Result',
@@ -1702,4 +1703,8 @@ ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
 
 -- V16（P1 审批作用域）— approval_request DDL 已含 scope/consumed_at
 INSERT INTO `schema_migrations` (`version`,`note`) VALUES ('V16','P1：审批作用域 once/task + 消费时间')
+ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
+
+-- V17（P2 知识贡献质量评分）— knowledge_contribution DDL 已含 quality_score
+INSERT INTO `schema_migrations` (`version`,`note`) VALUES ('V17','P2：知识贡献质量评分')
 ON DUPLICATE KEY UPDATE `note`=VALUES(`note`);
