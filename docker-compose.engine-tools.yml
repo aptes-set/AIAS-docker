@@ -4,8 +4,8 @@ services:
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
 
   engine-tools:
-    image: sentinel-x/engine:4.0
-    container_name: sentinel-engine-tools
+    image: aias/engine:7.0
+    container_name: aias-engine-tools
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
