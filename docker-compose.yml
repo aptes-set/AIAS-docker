@@ -287,7 +287,7 @@ services:
       SANDBOX_RUNNER_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       # P1锛氳寖鍥?瀹℃壒/棰勭畻榛樿鎵撳紑锛堝彲鐢?env 鍗曠嫭鍏抽棴锛?
       KERNEL_SCOPE_ENABLED: ${KERNEL_SCOPE_ENABLED:-1}
-      KERNEL_APPROVAL_ENABLED: ${KERNEL_APPROVAL_ENABLED:-1}
+      KERNEL_APPROVAL_ENABLED: ${KERNEL_APPROVAL_ENABLED:-0}
       KERNEL_BUDGET_ENABLED: ${KERNEL_BUDGET_ENABLED:-1}
       KERNEL_BUDGET_MAX_CALLS: ${KERNEL_BUDGET_MAX_CALLS:-0}
       # P4-3锛氬唴鏍稿嚭绔欑瓥鐣ワ紙甯?url/host 鐨勫伐鍏疯皟鐢ㄧ粺涓€妫€鏌?+ 瀹¤锛?
