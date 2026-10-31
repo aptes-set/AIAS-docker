@@ -124,7 +124,7 @@ services:
       RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       # JWT / CORS / RabbitMQ vhost 等无环境变量形态的配置，统一经 SPRING_APPLICATION_JSON 注入
-      SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET:-SentinelDev_Jwt_ChangeMe_32bytes_minimum_2026}","access-expire-time":${JWT_ACCESS_EXPIRE:-1800000},"refresh-expire-time":${JWT_REFRESH_EXPIRE:-604800000}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,http://localhost:3000}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST:-/}"}}}'
+      SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET:-SentinelDev_Jwt_ChangeMe_32bytes_minimum_2026}","access-expire-time":${JWT_ACCESS_EXPIRE:-1800000},"refresh-expire-time":${JWT_REFRESH_EXPIRE:-604800000}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,https://127.0.0.1,http://127.0.0.1,http://localhost:3000}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST:-/}"}}}'
       # Actuator：暴露健康检查与 Prometheus 指标端点
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
       MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
