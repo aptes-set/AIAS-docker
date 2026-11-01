@@ -1,4 +1,4 @@
-﻿# 重置 admin 密码（离线可用，不依赖 bcrypt/pip/网络）
+# 重置 admin 密码（离线可用，不依赖 bcrypt/pip/网络）
 # 用法:
 #   .\reset-admin-password.ps1                 # 随机 18 位
 #   .\reset-admin-password.ps1 -Password 'Xxx' # 指定密码
@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $MyInvocation.MyCommand.Path)
 try {
-    if (-not (Test-Path '.env')) { throw '.env 不存在，请在 sentinel-docker 目录执行' }
+    if (-not (Test-Path '.env')) { throw '.env 不存在，请在 AIAS-docker 目录执行' }
 
     if (-not $Password) {
         $chars = ([char[]](48..57 + 65..90 + 97..122))

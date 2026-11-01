@@ -41,7 +41,7 @@ done
 SNAPSHOT_FILE="${SNAPSHOT_FILE:-backups/last-deploy.env}"
 ROLLBACK_IMAGE_TAG="${ROLLBACK_IMAGE_TAG:-}"
 SOURCE_COMMIT="${SOURCE_COMMIT:-}"
-SOURCE_DIR="${SOURCE_DIR:-../sentinel-projects}"
+SOURCE_DIR="${SOURCE_DIR:-../AIAS}"
 
 echo "---------------------------------------------"
 echo " 部署时间        : ${DEPLOY_TIME:-unknown}"

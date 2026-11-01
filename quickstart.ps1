@@ -1,4 +1,4 @@
-﻿# =============================================================
+# =============================================================
 # Sentinel-X 6.0 一键启动（Windows / PowerShell 5.1+）
 #
 # 用法：
@@ -60,14 +60,14 @@ function New-Alnum([int]$len = 16) {
     -join ($buf | ForEach-Object { $chars[$_ % $chars.Length] })
 }
 
-# 源码目录：优先 ../sentinel，其次 ../projects/sentinel，最后让用户显式指定
+# 源码目录：优先 ../AIAS，其次 ../projects/AIAS，最后让用户显式指定
 $sourceDir = ""
-if (Test-Path (Join-Path $PSScriptRoot "..\sentinel\backend")) {
-    $sourceDir = "../sentinel"
-} elseif (Test-Path (Join-Path $PSScriptRoot "..\projects\sentinel\backend")) {
-    $sourceDir = "../projects/sentinel"
+if (Test-Path (Join-Path $PSScriptRoot "..\AIAS\backend")) {
+    $sourceDir = "../AIAS"
+} elseif (Test-Path (Join-Path $PSScriptRoot "..\projects\AIAS\backend")) {
+    $sourceDir = "../projects/AIAS"
 } else {
-    Warn "未在相邻目录找到 sentinel 源码仓库，请设置 SOURCE_DIR 环境变量或修改 .env。"
+    Warn "未在相邻目录找到 AIAS 源码仓库，请设置 SOURCE_DIR 环境变量或修改 .env。"
 }
 
 $envPath = Join-Path $PSScriptRoot ".env"

@@ -2,7 +2,7 @@
 # Sentinel-X V4.0 涓€閿儴缃茬紪鎺掞紙鐙珛 Docker 閮ㄧ讲浠撳簱锛?
 #
 # 鐩綍绾﹀畾锛?
-#   - 鏈枃浠朵綅浜?sentinel-docker/锛堥儴缃蹭粨搴擄級
+#   - 鏈枃浠朵綅浜?AIAS-docker/锛堥儴缃蹭粨搴擄級
 #   - 婧愮爜浣嶄簬 projects/锛堟簮鐮佷粨搴擄級锛岀粡 SOURCE_DIR 鎸囧悜
 #     榛樿 ../projects锛涙簮鐮佷粨搴撳唴宓岄儴缃叉椂鐢?SOURCE_DIR=..
 #   - 鐢ㄦ硶锛?
@@ -101,7 +101,7 @@ services:
   # ---------------- 鍚庣 Spring Boot ----------------
   backend:
     build:
-      context: ${SOURCE_DIR:-../sentinel}/backend
+      context: ${SOURCE_DIR:-../AIAS}/backend
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x
@@ -167,7 +167,7 @@ services:
   # ---------------- 鎵弿寮曟搸 Python ----------------
   engine:
     build:
-      context: ${SOURCE_DIR:-../sentinel}/engine
+      context: ${SOURCE_DIR:-../AIAS}/engine
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
@@ -231,7 +231,7 @@ services:
 
   ai-platform:
     build:
-      context: ${SOURCE_DIR:-../sentinel}/ai-platform
+      context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: Dockerfile
     image: aias/ai-platform:7.0
     container_name: aias-ai
@@ -313,14 +313,14 @@ services:
     # P0.5 寮€鍙戞寕杞斤細瀹瑰櫒璺戠殑灏辨槸浠撳簱浠ｇ爜锛岄噸寤哄鍣ㄤ笉鍐嶅洖閫€鍒伴暅鍍忛噷鐨勬棫浠ｇ爜銆?
     # 鐢熶骇閮ㄧ讲璇风敤 docker-compose.yml 鍘熺増锛堟棤鎸傝浇锛夛紝瑙?docs/p0/06-P05-ENGINEERING.md
     volumes:
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/knowledge:/app/knowledge
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/tests:/app/tests
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/app:/app/app
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/knowledge:/app/knowledge
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/tests:/app/tests
       # 鐗堟湰绾︽潫娴嬭瘯瑕佽浠撳簱閲岀殑 requirements锛堥暅鍍忛噷鐨勬槸鏋勫缓鏃跺揩鐓э級
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/requirements.txt:/app/requirements.txt:ro
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/data:/app/data
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/requirements.txt:/app/requirements.txt:ro
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/data:/app/data
       # 杩佺Щ鑴氭湰鍙鎸傝浇锛氳"SQL 绉嶅瓙 鈫?浠ｇ爜鐩綍"鐨勪竴鑷存€ф祴璇曡兘鍦ㄥ鍣ㄥ唴璺?
-      - ${SOURCE_DIR:-../sentinel}/migration:/app/migration:ro
+      - ${SOURCE_DIR:-../AIAS}/migration:/app/migration:ro
       # 闀滃儚澶栨墜宸ュ畨瑁呯殑娴嬭瘯渚濊禆锛坧ytest 绛夛級锛岃法瀹瑰櫒閲嶅缓淇濈暀
       - sentinel_ai_pylibs:/home/appuser/.local
 
@@ -329,7 +329,7 @@ services:
   # 鑰?ai 鏈嶅姟蹇呴』淇濇寔 appuser銆傚畠鍙帴鍙?token 閴存潈鐨?4 涓帴鍙ｏ紝涓斾笉鍦?sentinel-net 涓娿€?
   sandbox-runner:
     build:
-      context: ${SOURCE_DIR:-../sentinel}/ai-platform
+      context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: docker/Dockerfile.runner
     image: aias/sandbox-runner:7.0
     container_name: aias-sandbox
@@ -358,9 +358,9 @@ services:
       # overlay 鐨?upperdir 蹇呴』钀藉湪鍗蜂笂锛堝鍣?overlay 鏍逛笉鍏佽浣?upper锛屽疄娴嬫姤閿欙級
       - sx_task_workspaces:/var/lib/sentinel/tasks
       # P0.5 寮€鍙戞寕杞斤細涓?ai 鍚屾簮锛涘彧璇绘寕杞斤紝鍑忓皯鍐欏叆闈?
-      - ${SOURCE_DIR:-../sentinel}/ai-platform/app:/app/app:ro
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/app:/app/app:ro
       # P5锛氱绾胯祫浜э紙ghidra/rizin/foundry/wordlists/wheels锛夛紝鍙锛涙病鏈夌洰褰曚篃涓嶅奖鍝嶅惎鍔?
-      - ${SOURCE_DIR:-../sentinel}/artifacts:/artifacts:ro
+      - ${SOURCE_DIR:-../AIAS}/artifacts:/artifacts:ro
     networks:
       - sx-sandbox-net
       # P4-6锛氶澏鍦虹洰鏍囩綉缁滐紙鍙湁闈舵爣涓?runner 鍔犲叆锛夈€俽unner 浠嶄笉鍦?sentinel-net锛?
@@ -373,7 +373,7 @@ services:
   # ---------------- 鍓嶇 Nginx ----------------
   frontend:
     build:
-      context: ${SOURCE_DIR:-../sentinel}/frontend
+      context: ${SOURCE_DIR:-../AIAS}/frontend
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend

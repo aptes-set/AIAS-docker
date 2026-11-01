@@ -1,4 +1,4 @@
-﻿# =============================================================
+# =============================================================
 # Sentinel-X V4.0 一键部署脚本（Windows / PowerShell 5.1+）
 #
 # 流程：环境检测 -> Docker 检测 -> 创建环境变量 -> 拉取源码
@@ -91,14 +91,12 @@ if (-not (Test-Path ".env")) {
     Write-Info "原 .env 已备份为 .env.bak-$Ts"
 }
 
-# 探测源码目录：优先同级 projects，其次旧目录名 sentinel-projects / 内嵌部署
+# 探测源码目录：优先相邻 AIAS，其次 projects/AIAS
 if (-not $SourceDir) {
-    if (Test-Path "..\projects\sentinel-x") { $SourceDir = "..\projects" }
-    elseif (Test-Path "..\sentinel-projects\sentinel-x") { $SourceDir = "..\sentinel-projects" }
-    elseif (Test-Path "..\sentinel-x") { $SourceDir = ".." }
-    elseif (Test-Path ".\projects\sentinel-x") { $SourceDir = ".\projects" }
-    elseif (Test-Path ".\sentinel-projects\sentinel-x") { $SourceDir = ".\sentinel-projects" }
-    else { $SourceDir = "..\projects" }
+    if (Test-Path "..\AIAS\backend") { $SourceDir = "..\AIAS" }
+    elseif (Test-Path "..\projects\AIAS\backend") { $SourceDir = "..\projects\AIAS" }
+    elseif (Test-Path ".\AIAS\backend") { $SourceDir = ".\AIAS" }
+    else { $SourceDir = "..\AIAS" }
 }
 Set-EnvVar -Key "SOURCE_DIR" -Value ($SourceDir -replace "\\", "/")
 Write-Info "源码目录: $SourceDir"
@@ -221,7 +219,7 @@ Write-Info "MySQL 已就绪"
 # 6.5/9 数据库迁移（幂等：新装只登记，升级补齐 V2..Vn）
 # =============================================================
 Write-Step "6.5/9 数据库迁移"
-$srcRel = "../sentinel"
+$srcRel = "../AIAS"
 if (Test-Path -LiteralPath ".env") {
     foreach ($line in Get-Content -LiteralPath ".env") {
         if ($line -match '^\s*SOURCE_DIR\s*=\s*(.+?)\s*$') { $srcRel = ($Matches[1] -replace '\\', '/') }

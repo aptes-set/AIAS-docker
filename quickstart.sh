@@ -40,12 +40,12 @@ fi
 rand_hex(){ openssl rand -hex "$1"; }
 
 SOURCE_DIR_VALUE=""
-if [ -d "../sentinel/backend" ]; then
-  SOURCE_DIR_VALUE="../sentinel"
-elif [ -d "../projects/sentinel/backend" ]; then
-  SOURCE_DIR_VALUE="../projects/sentinel"
+if [ -d "../AIAS/backend" ]; then
+  SOURCE_DIR_VALUE="../AIAS"
+elif [ -d "../projects/AIAS/backend" ]; then
+  SOURCE_DIR_VALUE="../projects/AIAS"
 else
-  warn "未在相邻目录找到 sentinel 源码，请设置 SOURCE_DIR 或写入 .env。"
+  warn "未在相邻目录找到 AIAS 源码，请设置 SOURCE_DIR 或写入 .env。"
 fi
 
 ADMIN_PASSWORD=""

@@ -140,22 +140,18 @@ else
   info "原 .env 已备份为 .env.bak-$TS"
 fi
 
-# 探测源码目录：优先同级 projects，其次旧目录名 sentinel-projects / 内嵌部署
+# 探测源码目录：优先相邻 AIAS，其次 projects/AIAS
 detect_source_dir(){
   if [ -n "$SOURCE_DIR_ARG" ]; then
     echo "$SOURCE_DIR_ARG"; return
   fi
-  for cand in ../projects ../sentinel-projects; do
-    if [ -d "$cand/sentinel-x" ]; then echo "$cand"; return; fi
+  for cand in ../AIAS ../projects/AIAS ./AIAS; do
+    if [ -d "$cand/backend" ]; then echo "$cand"; return; fi
   done
-  if [ -d ../sentinel-x ]; then echo ".."
-  elif [ -d ./projects/sentinel-x ]; then echo "./projects"
-  elif [ -d ./sentinel-projects/sentinel-x ]; then echo "./sentinel-projects"
-  else echo ""
-  fi
+  echo "../AIAS"
 }
 SOURCE_DIR="$(detect_source_dir)"
-set_env_var SOURCE_DIR "${SOURCE_DIR:-../projects}"
+set_env_var SOURCE_DIR "${SOURCE_DIR:-../AIAS}"
 if [ -n "$SOURCE_DIR" ]; then
   info "源码目录: $SOURCE_DIR"
 else
