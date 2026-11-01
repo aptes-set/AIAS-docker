@@ -22,8 +22,8 @@ if docker compose version >/dev/null 2>&1; then COMPOSE=(docker compose); else C
 
 # ---------------- 1. 容器状态 ----------------
 echo "---- 容器状态 ----"
-for item in "sentinel-mysql:health" "sentinel-redis:health" "sentinel-rabbitmq:health" \
-            "sentinel-backend:health" "sentinel-ai:running" "sentinel-engine:running" "sentinel-frontend:running"; do
+for item in "aias-mysql:health" "aias-redis:health" "aias-rabbitmq:health" \
+            "aias-backend:health" "aias-ai:running" "aias-engine:running" "aias-frontend:running"; do
   name="${item%%:*}"; want="${item##*:}"
   state="$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null || echo missing)"
   health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$name" 2>/dev/null || echo '')"
@@ -53,7 +53,7 @@ if command -v curl >/dev/null 2>&1; then
     bad "frontend https://localhost 异常（HTTP $code）"
   fi
 
-  if docker exec sentinel-backend curl -fsS --max-time 10 http://ai-platform:8100/health >/dev/null 2>&1; then
+  if docker exec aias-backend curl -fsS --max-time 10 http://ai-platform:8100/health >/dev/null 2>&1; then
     ok "ai-platform /health（经内网探测）= UP"
   else
     wm "ai-platform /health 无法探测（AI 未启动或容器内无 curl；不影响主流程）"
@@ -64,7 +64,7 @@ fi
 
 # ---------------- 3. 数据服务 ----------------
 echo "---- 数据服务 ----"
-if docker exec sentinel-mysql sh -c 'mysqladmin ping -h localhost -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then
+if docker exec aias-mysql sh -c 'mysqladmin ping -h localhost -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' >/dev/null 2>&1; then
   ok "MySQL ping 正常"
 else
   bad "MySQL ping 失败"
@@ -76,7 +76,7 @@ if [ -z "$REDIS_PW_FROM_ENV" ] && [ -f .env ]; then
   REDIS_PW_FROM_ENV="$(grep -E '^REDIS_PASSWORD=' .env | head -n1 | cut -d= -f2-)"
 fi
 if [ -n "$REDIS_PW_FROM_ENV" ] \
-  && docker exec -e REDISCLI_AUTH="$REDIS_PW_FROM_ENV" sentinel-redis redis-cli ping 2>/dev/null | grep -q PONG; then
+  && docker exec -e REDISCLI_AUTH="$REDIS_PW_FROM_ENV" aias-redis redis-cli ping 2>/dev/null | grep -q PONG; then
   ok "Redis ping 正常"
 else
   bad "Redis ping 失败"

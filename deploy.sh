@@ -189,18 +189,18 @@ fi
 step "4/9 拉取源码"
 
 SOURCE_DIR="$(grep -E '^SOURCE_DIR=' .env | head -n1 | cut -d= -f2-)"
-SOURCE_REPO_URL="${SOURCE_REPO_URL:-https://gitee.com/aptes-906/sentinel.git}"
+SOURCE_REPO_URL="${SOURCE_REPO_URL:-https://gitee.com/aptes-906/AIAS.git}"
 
-is_source_tree(){ [ -f "$1/sentinel-x/pom.xml" ] && [ -d "$1/engine" ]; }
+is_source_tree(){ [ -f "$1/backend/pom.xml" ] && [ -d "$1/engine" ]; }
 
 if ! is_source_tree "$SOURCE_DIR"; then
   info "源码目录无效（$SOURCE_DIR），尝试克隆源码仓库..."
-  if [ -e ../projects ] && ! is_source_tree ../projects; then
-    die "../projects 已存在但不是有效的源码仓库，请清理或手动指定: ./deploy.sh <源码路径>"
+  if [ -e ../AIAS ] && ! is_source_tree ../AIAS; then
+    die "../AIAS 已存在但不是有效的源码仓库，请清理或手动指定: ./deploy.sh <源码路径>"
   fi
-  git clone --depth 1 "$SOURCE_REPO_URL" ../projects || die "源码克隆失败，请手动执行: git clone $SOURCE_REPO_URL ../projects"
-  set_env_var SOURCE_DIR "../projects"
-  SOURCE_DIR="../projects"
+  git clone --depth 1 "$SOURCE_REPO_URL" ../AIAS || die "源码克隆失败，请手动执行: git clone $SOURCE_REPO_URL ../AIAS"
+  set_env_var SOURCE_DIR "../AIAS"
+  SOURCE_DIR="../AIAS"
 else
   if git -C "$SOURCE_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     info "更新源码（git pull --ff-only）..."
@@ -218,12 +218,12 @@ step "5/9 构建镜像"
 ROLLBACK_TAG="rollback-$TS"
 REBUILT=0
 for svc in backend engine ai-platform frontend; do
-  if docker image inspect "sentinel-x/$svc:4.0" >/dev/null 2>&1; then
-    docker tag "sentinel-x/$svc:4.0" "sentinel-x/$svc:$ROLLBACK_TAG" && REBUILT=1
+  if docker image inspect "aias/$svc:7.0" >/dev/null 2>&1; then
+    docker tag "aias/$svc:7.0" "aias/$svc:$ROLLBACK_TAG" && REBUILT=1
   fi
 done
 if [ "$REBUILT" -eq 1 ]; then
-  info "已备份当前镜像标签: sentinel-x/*:$ROLLBACK_TAG（回滚时使用）"
+  info "已备份当前镜像标签: aias/*:$ROLLBACK_TAG（回滚时使用）"
   printf 'ROLLBACK_IMAGE_TAG=%s\nDEPLOY_TIME=%s\nSOURCE_COMMIT=%s\nSOURCE_DIR=%s\n' \
     "$ROLLBACK_TAG" "$TS" "$SOURCE_COMMIT" "$SOURCE_DIR" > backups/last-deploy.env
 else
@@ -242,11 +242,11 @@ step "6/9 初始化数据库"
 
 set -a; . ./.env; set +a
 
-if docker ps -a --format '{{.Names}}' | grep -q '^sentinel-mysql$'; then
-  if [ "$(docker inspect -f '{{.State.Running}}' sentinel-mysql 2>/dev/null || echo false)" = "true" ]; then
+if docker ps -a --format '{{.Names}}' | grep -q '^aias-mysql$'; then
+  if [ "$(docker inspect -f '{{.State.Running}}' aias-mysql 2>/dev/null || echo false)" = "true" ]; then
     DB_DUMP="backups/db/pre_upgrade_$TS.sql.gz"
     info "检测到运行中的数据库，升级前备份 -> $DB_DUMP"
-    docker exec sentinel-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$DB_DUMP" \
+    docker exec aias-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$DB_DUMP" \
       || warn "数据库备份失败（若为全新数据卷可忽略）"
     [ -s "$DB_DUMP" ] || warn "备份文件为空，请人工确认数据库状态后再继续"
   else
@@ -259,7 +259,7 @@ fi
 info "优先启动 MySQL 并等待就绪..."
 "$COMPOSE" up -d mysql
 for i in $(seq 1 60); do
-  st="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' sentinel-mysql 2>/dev/null || echo missing)"
+  st="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' aias-mysql 2>/dev/null || echo missing)"
   [ "$st" = "healthy" ] && { info "MySQL 已就绪"; break; }
   [ "$i" = "60" ] && die "MySQL 启动超时，请排查: $COMPOSE logs mysql"
   sleep 5
@@ -309,13 +309,13 @@ wait_service(){
   die "$name 超时未就绪，请排查: $COMPOSE logs $name"
 }
 
-wait_service sentinel-mysql    health
-wait_service sentinel-redis    health
-wait_service sentinel-rabbitmq health
-wait_service sentinel-backend  health
-wait_service sentinel-ai       running
-wait_service sentinel-engine   running
-wait_service sentinel-frontend running
+wait_service aias-mysql    health
+wait_service aias-redis    health
+wait_service aias-rabbitmq health
+wait_service aias-backend  health
+wait_service aias-ai       running
+wait_service aias-engine   running
+wait_service aias-frontend running
 
 if [ -x ./health-check.sh ]; then
   ./health-check.sh || warn "健康检查存在失败项，请根据上方输出排查"

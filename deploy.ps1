@@ -1,4 +1,4 @@
-# =============================================================
+﻿# =============================================================
 # Sentinel-X V4.0 一键部署脚本（Windows / PowerShell 5.1+）
 #
 # 流程：环境检测 -> Docker 检测 -> 创建环境变量 -> 拉取源码
@@ -131,16 +131,16 @@ if ($hashHits.Count -gt 0) {
 }
 
 Write-Step "4/9 拉取源码"
-$sourceRepoUrl = if ($env:SENTINEL_SOURCE_REPO_URL) { $env:SENTINEL_SOURCE_REPO_URL } else { "https://gitee.com/aptes-906/sentinel.git" }
-if (-not (Test-Path (Join-Path $SourceDir "sentinel-x\pom.xml"))) {
+$sourceRepoUrl = if ($env:SENTINEL_SOURCE_REPO_URL) { $env:SENTINEL_SOURCE_REPO_URL } else { "https://gitee.com/aptes-906/AIAS.git" }
+if (-not (Test-Path (Join-Path $SourceDir "backend\pom.xml"))) {
     Write-Info "源码目录无效（$SourceDir），尝试克隆源码仓库..."
-    if ((Test-Path "..\projects") -and -not (Test-Path "..\projects\sentinel-x\pom.xml")) {
-        Die "..\projects 已存在但不是有效的源码仓库，请清理或手动指定源码路径"
+    if ((Test-Path "..\AIAS") -and -not (Test-Path "..\AIAS\backend\pom.xml")) {
+        Die "..\AIAS 已存在但不是有效的源码仓库，请清理或手动指定源码路径"
     }
-    git clone --depth 1 $sourceRepoUrl "..\projects"
-    if ($LASTEXITCODE -ne 0) { Die "源码克隆失败，请手动执行: git clone $sourceRepoUrl ..\projects" }
-    Set-EnvVar -Key "SOURCE_DIR" -Value "../projects"
-    $SourceDir = "..\projects"
+    git clone --depth 1 $sourceRepoUrl "..\AIAS"
+    if ($LASTEXITCODE -ne 0) { Die "源码克隆失败，请手动执行: git clone $sourceRepoUrl ..\AIAS" }
+    Set-EnvVar -Key "SOURCE_DIR" -Value "../AIAS"
+    $SourceDir = "..\AIAS"
 } else {
     git -C $SourceDir pull --ff-only 2>$null
     if ($LASTEXITCODE -ne 0) { Write-Warn2 "源码更新失败（本地有改动或网络问题），使用现有代码继续" }
@@ -157,13 +157,13 @@ Write-Step "5/9 构建镜像"
 $rollbackTag = "rollback-$Ts"
 $rebuilt = $false
 foreach ($svc in @("backend", "engine", "ai-platform", "frontend")) {
-    docker image inspect "sentinel-x/${svc}:4.0" 2>$null | Out-Null
+    docker image inspect "aias/${svc}:7.0" 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) {
-        docker tag "sentinel-x/${svc}:4.0" "sentinel-x/${svc}:$rollbackTag"
+        docker tag "aias/${svc}:7.0" "aias/${svc}:$rollbackTag"
         $rebuilt = $true
     }
 }
-if ($rebuilt) { Write-Info "已备份当前镜像标签: sentinel-x/*:$rollbackTag（回滚时使用）" }
+if ($rebuilt) { Write-Info "已备份当前镜像标签: aias/*:$rollbackTag（回滚时使用）" }
 else { Write-Info "首次部署，无旧镜像需要备份" }
 $sourceDirNorm = $SourceDir -replace "\\", "/"
 @"
@@ -183,14 +183,14 @@ if ($LASTEXITCODE -ne 0) { Die "镜像构建失败" }
 Write-Step "6/9 初始化数据库"
 $mysqlRunning = $false
 $names = docker ps --format "{{.Names}}" 2>$null
-foreach ($n in $names) { if ($n -eq "sentinel-mysql") { $mysqlRunning = $true } }
+foreach ($n in $names) { if ($n -eq "aias-mysql") { $mysqlRunning = $true } }
 if ($mysqlRunning) {
     # 容器内完成 dump（避免 PowerShell 文本管道损坏二进制流），再 docker cp 取出
     Write-Info "检测到运行中的数据库，升级前备份..."
-    docker exec sentinel-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE" > /tmp/upgrade_dump.sql' 2>$null
+    docker exec aias-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE" > /tmp/upgrade_dump.sql' 2>$null
     if ($LASTEXITCODE -eq 0) {
-        docker cp "sentinel-mysql:/tmp/upgrade_dump.sql" "backups\db\pre_upgrade_$Ts.sql"
-        docker exec sentinel-mysql rm -f /tmp/upgrade_dump.sql 2>$null
+        docker cp "aias-mysql:/tmp/upgrade_dump.sql" "backups\db\pre_upgrade_$Ts.sql"
+        docker exec aias-mysql rm -f /tmp/upgrade_dump.sql 2>$null
         $dumpFile = "backups\db\pre_upgrade_$Ts.sql"
         if ((Test-Path $dumpFile) -and (Get-Item $dumpFile).Length -gt 0) {
             Write-Info "数据库已备份 -> $dumpFile"
@@ -208,11 +208,11 @@ Write-Info "优先启动 MySQL 并等待就绪..."
 Compose up -d mysql
 $ready = $false
 for ($i = 1; $i -le 60; $i++) {
-    $st = docker inspect -f "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}" sentinel-mysql 2>$null
+    $st = docker inspect -f "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}" aias-mysql 2>$null
     if ($st -eq "healthy") { $ready = $true; break }
     Start-Sleep -Seconds 5
 }
-if (-not $ready) { Die "MySQL 启动超时，请排查: docker logs sentinel-mysql" }
+if (-not $ready) { Die "MySQL 启动超时，请排查: docker logs aias-mysql" }
 Write-Info "MySQL 已就绪"
 
 # =============================================================
@@ -260,13 +260,13 @@ function Wait-Service {
     Die "$Name 超时未就绪，请排查: docker logs $Name"
 }
 
-Wait-Service -Name "sentinel-mysql"
-Wait-Service -Name "sentinel-redis"
-Wait-Service -Name "sentinel-rabbitmq"
-Wait-Service -Name "sentinel-backend"
-Wait-Service -Name "sentinel-ai" -Mode "running"
-Wait-Service -Name "sentinel-engine" -Mode "running"
-Wait-Service -Name "sentinel-frontend" -Mode "running"
+Wait-Service -Name "aias-mysql"
+Wait-Service -Name "aias-redis"
+Wait-Service -Name "aias-rabbitmq"
+Wait-Service -Name "aias-backend"
+Wait-Service -Name "aias-ai" -Mode "running"
+Wait-Service -Name "aias-engine" -Mode "running"
+Wait-Service -Name "aias-frontend" -Mode "running"
 
 # =============================================================
 # 9/9 输出访问地址

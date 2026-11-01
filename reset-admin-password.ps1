@@ -1,4 +1,4 @@
-# 重置 admin 密码（离线可用，不依赖 bcrypt/pip/网络）
+﻿# 重置 admin 密码（离线可用，不依赖 bcrypt/pip/网络）
 # 用法:
 #   .\reset-admin-password.ps1                 # 随机 18 位
 #   .\reset-admin-password.ps1 -Password 'Xxx' # 指定密码
@@ -45,10 +45,10 @@ try {
     $tmp = Join-Path $env:TEMP 'sentinel_reset_admin.sql'
     [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding($false)))
 
-    docker cp $tmp sentinel-mysql:/tmp/reset_admin.sql | Out-Null
-    docker exec -e MYSQL_PWD=$mp sentinel-mysql sh -c "mysql --default-character-set=utf8mb4 -uroot -N < /tmp/reset_admin.sql"
+    docker cp $tmp aias-mysql:/tmp/reset_admin.sql | Out-Null
+    docker exec -e MYSQL_PWD=$mp aias-mysql sh -c "mysql --default-character-set=utf8mb4 -uroot -N < /tmp/reset_admin.sql"
     if ($LASTEXITCODE -ne 0) { throw '密码写入失败（检查 MySQL 是否运行）' }
-    docker exec sentinel-mysql rm -f /tmp/reset_admin.sql | Out-Null
+    docker exec aias-mysql rm -f /tmp/reset_admin.sql | Out-Null
     Remove-Item $tmp -Force
 
     Write-Host "[OK] admin 密码已写入占位值（必须首次登录改密）" -ForegroundColor Green
@@ -59,12 +59,12 @@ try {
         Write-Host '[..] 重建 backend 以触发 BCrypt 重哈希 ...'
         docker compose -f docker-compose.yml up -d --no-deps --force-recreate backend
         for ($i = 1; $i -le 60; $i++) {
-            $st = docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' sentinel-backend 2>$null
+            $st = docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' aias-backend 2>$null
             if ($st -eq 'healthy') { Write-Host "[OK] backend healthy" -ForegroundColor Green; break }
             Start-Sleep -Seconds 3
         }
     }
-    Write-Host '完成。若仍无法登录，检查 backend 日志: docker logs sentinel-backend | Select-String AdminPassword'
+    Write-Host '完成。若仍无法登录，检查 backend 日志: docker logs aias-backend | Select-String AdminPassword'
 }
 finally {
     Pop-Location

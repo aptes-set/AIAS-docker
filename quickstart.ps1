@@ -1,4 +1,4 @@
-# =============================================================
+﻿# =============================================================
 # Sentinel-X 6.0 一键启动（Windows / PowerShell 5.1+）
 #
 # 用法：
@@ -122,7 +122,7 @@ Info "等待后端健康检查（最多 4 分钟）..."
 $healthy = $false
 for ($i = 0; $i -lt 48; $i++) {
     Start-Sleep -Seconds 5
-    $status = docker inspect -f '{{.State.Health.Status}}' sentinel-backend 2>$null
+    $status = docker inspect -f '{{.State.Health.Status}}' aias-backend 2>$null
     if ($status -eq "healthy") { $healthy = $true; break }
     if (($i % 6) -eq 0) { Info "  ... backend: $status" }
 }
@@ -130,7 +130,7 @@ if (-not $healthy) {
     Warn "backend 未在预期时间内 healthy，请查看：docker compose logs backend --tail=200"
 }
 
-$front = docker inspect -f '{{.State.Status}}' sentinel-frontend 2>$null
+$front = docker inspect -f '{{.State.Status}}' aias-frontend 2>$null
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host " Sentinel-X 已启动" -ForegroundColor Green

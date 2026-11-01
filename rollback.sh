@@ -79,8 +79,8 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
     set -a; . ./.env; set +a
     # 回滚前先对当前库做安全快照，回滚失败可反向恢复
     SAFE_DUMP="backups/db/pre_rollback_$(date +%Y%m%d_%H%M%S).sql.gz"
-    if docker inspect -f '{{.State.Running}}' sentinel-mysql 2>/dev/null | grep -q true; then
-      docker exec sentinel-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
+    if docker inspect -f '{{.State.Running}}' aias-mysql 2>/dev/null | grep -q true; then
+      docker exec aias-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
         && info "当前数据库已安全快照 -> $SAFE_DUMP"
     else
       warn "MySQL 未运行，先启动以执行恢复"
@@ -88,7 +88,7 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
       sleep 20
     fi
     info "正在恢复数据库备份: $DB_BACKUP"
-    gunzip -c "$DB_BACKUP" | docker exec -i sentinel-mysql sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+    gunzip -c "$DB_BACKUP" | docker exec -i aias-mysql sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
       && info "数据库恢复完成" \
       || die "数据库恢复失败，可使用 $SAFE_DUMP 反向恢复当前状态"
     unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD REDIS_PASSWORD RABBITMQ_DEFAULT_PASS JWT_SECRET ADMIN_PASSWORD ADMIN_PASSWORD_HASH
@@ -103,10 +103,10 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "images" ]; then
   if [ -n "$ROLLBACK_IMAGE_TAG" ]; then
     RESTORED=0
     for svc in backend engine ai-platform frontend; do
-      if docker image inspect "sentinel-x/$svc:$ROLLBACK_IMAGE_TAG" >/dev/null 2>&1; then
-        docker tag "sentinel-x/$svc:$ROLLBACK_IMAGE_TAG" "sentinel-x/$svc:4.0" && RESTORED=1
+      if docker image inspect "aias/$svc:$ROLLBACK_IMAGE_TAG" >/dev/null 2>&1; then
+        docker tag "aias/$svc:$ROLLBACK_IMAGE_TAG" "aias/$svc:7.0" && RESTORED=1
       else
-        warn "镜像 sentinel-x/$svc:$ROLLBACK_IMAGE_TAG 不存在（首次部署前无旧版本），跳过"
+        warn "镜像 aias/$svc:$ROLLBACK_IMAGE_TAG 不存在（首次部署前无旧版本），跳过"
       fi
     done
     [ "$RESTORED" -eq 1 ] && info "镜像已回滚到标签 $ROLLBACK_IMAGE_TAG" || warn "无任何镜像被回滚"
@@ -151,7 +151,7 @@ step "5/5 重新启动服务"
 "$COMPOSE" up -d
 info "等待服务恢复..."
 for i in $(seq 1 120); do
-  st="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' sentinel-backend 2>/dev/null || echo missing)"
+  st="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' aias-backend 2>/dev/null || echo missing)"
   [ "$st" = "healthy" ] && { info "backend 已恢复（healthy）"; break; }
   [ "$i" = "120" ] && die "backend 恢复超时，请排查: $COMPOSE logs backend"
   sleep 5

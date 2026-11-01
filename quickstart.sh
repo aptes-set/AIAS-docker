@@ -95,7 +95,7 @@ info "等待 backend 健康检查（最多 4 分钟）..."
 healthy=0
 for i in $(seq 1 48); do
   sleep 5
-  status="$(docker inspect -f '{{.State.Health.Status}}' sentinel-backend 2>/dev/null || echo unknown)"
+  status="$(docker inspect -f '{{.State.Health.Status}}' aias-backend 2>/dev/null || echo unknown)"
   if [ "$status" = "healthy" ]; then healthy=1; break; fi
   if [ $((i % 6)) -eq 0 ]; then info "  ... backend: $status"; fi
 done
