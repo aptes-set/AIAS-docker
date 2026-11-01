@@ -142,7 +142,7 @@ services:
       JAVA_OPTS: "-Xms256m -Xmx768m -XX:MaxMetaspaceSize=192m -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -Djava.io.tmpdir=/app/tmp"
     ports:
       # 浠呯粦瀹氭湰鏈哄洖鐜細渚涘閮?Prometheus 鎶撳彇 /actuator/prometheus 鍙婃湰鏈鸿皟璇?
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:18082:8080"
     depends_on:
       mysql:
         condition: service_healthy
