@@ -1,0 +1,44 @@
+# P2-07 模式 B：服务器 noVNC 浏览器交接（可选，独立 compose）
+#
+# 用法：
+#   cd AIAS-docker
+#   docker compose -f docker-compose.browser.yml --profile browser up -d --build
+#   浏览器打开 http://127.0.0.1:6080/vnc.html?autoconnect=1&resize=scale
+#
+# 说明：
+# - 本文件不影响 docker-compose.yml 主文件；不带 --profile browser 时它是空操作；
+# - 容器内 helper 由 Xvfb + x11vnc + noVNC 提供可见的有头浏览器窗口；
+# - 账号密码由操作者在 noVNC 画面里输入，不经过 AI 后端；
+# - 端口只绑 127.0.0.1，远程访问请用 SSH 隧道（见 docs/AUTH-P2-07-IMPLEMENTATION.md）。
+
+name: aias-browser
+
+services:
+  browser-handoff:
+    build:
+      context: ./docker/browser-handoff
+      args:
+        # 需要离线环境时改成内网镜像仓库地址
+        PLAYWRIGHT_IMAGE: ${PLAYWRIGHT_IMAGE:-mcr.microsoft.com/playwright/python:v1.49.0-jammy}
+    image: aias/browser-handoff:local
+    profiles: ["browser"]
+    shm_size: "1gb"
+    environment:
+      DISPLAY: ":99"
+      VNC_RESOLUTION: "1440x900x24"
+      AUTH_HELPER_HOST: "0.0.0.0"
+      AUTH_HELPER_PORT: "18800"
+      # 空 channel = 用镜像自带 chromium（Linux 没有 msedge）
+      AUTH_HELPER_CHANNEL: ""
+      AUTH_HELPER_HEADLESS: "0"
+      AUTH_HELPER_LAUNCH_ARGS: "--no-sandbox,--disable-dev-shm-usage"
+      AUTH_HELPER_CONCURRENCY: "serial"
+      AUTH_HELPER_BIOMETRIC_MARKERS: "刷脸,人脸,人脸识别,face,liveness,活体,面容"
+      AUTH_HELPER_PATH: "/opt/aias-tools/auth-browser-helper.py"
+    volumes:
+      # 只读挂载仓库里的唯一 helper 实现，避免镜像内副本漂移
+      - ../AIAS/tools:/opt/aias-tools:ro
+    ports:
+      - "127.0.0.1:6080:6080"   # noVNC 网页
+      - "127.0.0.1:18800:18800" # helper HTTP（AI 服务调用）
+    restart: unless-stopped

@@ -1,19 +1,10 @@
-services:
-  engine:
-    environment:
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
-
-  engine-tools:
-    image: aias/engine:7.0
-    container_name: aias-engine-tools
-    restart: unless-stopped
-    environment:
-      TZ: ${TZ:-Asia/Shanghai}
-      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
-      NUCLEI_TEMPLATES_DIR: /app/nuclei-templates
-    networks:
-      - sentinel-net
-    command: ["python", "-m", "core.tool_server"]
-    depends_on:
-      - engine
-    mem_limit: 1536m
+# engine-tools overlay（兼容空壳）
+#
+# P0-3 之后 engine-tools 已经并入基础 docker-compose.yml：默认 `docker compose up -d`
+# 就会拉起 aias-engine-tools（AI 的 nuclei / sqlmap / nikto / protocol_probe /
+# trivy / kube-bench 全部依赖它）。
+#
+# 本文件保留成空壳，只是为了让旧命令行写法继续可用：
+#   docker compose -f docker-compose.yml -f docker-compose.engine-tools.yml up -d
+# 不要在这里重新定义 engine-tools，否则会和基础文件形成第二份定义。
+services: {}

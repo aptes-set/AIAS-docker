@@ -38,12 +38,21 @@ done
 
 # ---------------- 2. 服务接口 ----------------
 echo "---- 服务接口 ----"
+# backend 宿主机端口：compose 里是 127.0.0.1:18082->8080，旧版写死 8080 会一直 FAIL
+# 取值顺序：BACKEND_PORT 环境变量 > .env 的 BACKEND_PORT > docker 实际映射 > 18082
+if [ -z "${BACKEND_PORT:-}" ] && [ -f .env ]; then
+  BACKEND_PORT="$(grep -E '^BACKEND_PORT=' .env 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '\r')"
+fi
+if [ -z "${BACKEND_PORT:-}" ]; then
+  BACKEND_PORT="$(docker port aias-backend 8080/tcp 2>/dev/null | head -n1 | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p')"
+fi
+BACKEND_PORT="${BACKEND_PORT:-18082}"
 if command -v curl >/dev/null 2>&1; then
-  body="$(curl -fsS --max-time 10 http://127.0.0.1:8080/actuator/health 2>/dev/null || true)"
+  body="$(curl -fsS --max-time 10 "http://127.0.0.1:${BACKEND_PORT}/actuator/health" 2>/dev/null || true)"
   if echo "$body" | grep -q '"status":"UP"'; then
-    ok "backend  /actuator/health = UP"
+    ok "backend  /actuator/health = UP（127.0.0.1:${BACKEND_PORT}）"
   else
-    bad "backend  /actuator/health 无响应或非 UP"
+    bad "backend  /actuator/health 无响应或非 UP（127.0.0.1:${BACKEND_PORT}）"
   fi
 
   code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 https://localhost/ 2>/dev/null || true)"

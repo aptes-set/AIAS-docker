@@ -250,10 +250,10 @@ if docker ps -a --format '{{.Names}}' | grep -q '^aias-mysql$'; then
       || warn "数据库备份失败（若为全新数据卷可忽略）"
     [ -s "$DB_DUMP" ] || warn "备份文件为空，请人工确认数据库状态后再继续"
   else
-    warn "数据库容器存在但未运行；数据卷中已有初始化数据，init.sql 不会重复执行（仅首次启动生效）"
+    warn "数据库容器存在但未运行：数据卷里已有旧数据；库结构仍由 backend Flyway 在启动时校验/补齐"
   fi
 else
-  info "全新部署：init.sql 与 90-admin-user.sh 将在 MySQL 首次启动时自动执行（建库建表 + 创建 admin 账号）"
+  info "全新部署：库结构由 backend Flyway 在启动时全量创建（V1..V23），admin 由 AdminAccountInitializer 自举"
 fi
 
 info "优先启动 MySQL 并等待就绪..."
@@ -268,6 +268,7 @@ done
 # =============================================================
 # 7. 启动服务
 # =============================================================
+# 7/9 启动服务
 step "7/9 启动服务"
 
 mkdir -p certs
@@ -315,6 +316,7 @@ wait_service aias-rabbitmq health
 wait_service aias-backend  health
 wait_service aias-ai       running
 wait_service aias-engine   running
+wait_service aias-engine-tools health
 wait_service aias-frontend running
 
 if [ -x ./health-check.sh ]; then

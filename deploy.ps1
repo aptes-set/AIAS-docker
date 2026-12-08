@@ -201,7 +201,7 @@ if ($mysqlRunning) {
         Write-Warn2 "mysqldump 执行失败，请人工确认数据库状态后再继续"
     }
 } else {
-    Write-Info "全新部署：init.sql 与 90-admin-user.sh 将在 MySQL 首次启动时自动执行"
+    Write-Info "全新部署：库结构由 backend Flyway 在启动时全量创建（V1..V23），admin 由 AdminAccountInitializer 自举"
 }
 
 Write-Info "优先启动 MySQL 并等待就绪..."
@@ -218,26 +218,13 @@ Write-Info "MySQL 已就绪"
 # =============================================================
 # 6.5/9 数据库迁移（幂等：新装只登记，升级补齐 V2..Vn）
 # =============================================================
-Write-Step "6.5/9 数据库迁移"
-$srcRel = "../AIAS"
-if (Test-Path -LiteralPath ".env") {
-    foreach ($line in Get-Content -LiteralPath ".env") {
-        if ($line -match '^\s*SOURCE_DIR\s*=\s*(.+?)\s*$') { $srcRel = ($Matches[1] -replace '\\', '/') }
-    }
-}
-$migPath = Join-Path (Join-Path $PSScriptRoot $srcRel) "scripts/apply-migrations.ps1"
-if (Test-Path -LiteralPath $migPath) {
-    # 子进程调用：迁移脚本内部的 exit 不会提前终止部署
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $migPath
-    if ($LASTEXITCODE -ne 0) { Die "数据库迁移失败，请检查上方输出（升级前已自动备份到 backups\db\）" }
-    Write-Info "数据库迁移完成"
-} else {
-    Write-Warn2 "未找到迁移脚本：$migPath（跳过；新装通常可用，但升级路径未执行）"
-}
+Write-Step "6.5/9 数据库迁移（由 backend Flyway 接管）"
+Write-Info "schema 唯一来源：backend/src/main/resources/db/migration（V1..V23）"
+Write-Info "空 volume：backend 启动时全量建表并自举 admin；升级：Flyway 自动补齐未应用版本"
+Write-Info "旧的 scripts/apply-migrations.ps1 + migration/V*.sql 双迁移路径已删除（P0-1）"
 
 # =============================================================
 # 7/9 启动服务
-# =============================================================
 Write-Step "7/9 启动服务"
 New-Item -ItemType Directory -Force -Path "certs" | Out-Null
 Write-Info "启动全部服务（certs/ 缺少证书时 frontend 容器会自动生成自签名证书）..."
@@ -266,6 +253,7 @@ Wait-Service -Name "aias-rabbitmq"
 Wait-Service -Name "aias-backend"
 Wait-Service -Name "aias-ai" -Mode "running"
 Wait-Service -Name "aias-engine" -Mode "running"
+Wait-Service -Name "aias-engine-tools"
 Wait-Service -Name "aias-frontend" -Mode "running"
 
 # =============================================================

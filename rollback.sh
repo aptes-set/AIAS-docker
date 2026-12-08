@@ -34,14 +34,58 @@ for arg in "$@"; do
   esac
 done
 
-[ -f backups/last-deploy.env ] || die "未找到 backups/last-deploy.env（部署快照）。请先通过 deploy.sh 至少完成一次部署。"
-# shellcheck disable=SC1091
-. backups/last-deploy.env
+SNAPSHOT_FILE="${SNAPSHOT_FILE:-backups/last-deploy.env}"
+
+# 部署快照由 deploy.sh 在升级前写入。缺失时给出可读原因与下一步，而不是直接崩。
+if [ ! -e "$SNAPSHOT_FILE" ]; then
+  echo -e "${RED}[rollback][错误]${NC} 未找到部署快照：$SNAPSHOT_FILE" >&2
+  echo "可能原因：" >&2
+  echo "  1) 还没用 deploy.sh 完成过部署（快照只在升级流程里写入 backups/last-deploy.env）" >&2
+  echo "  2) backups/ 被手工清理，或当前目录不是部署仓库根目录（本脚本会在自己所在目录执行）" >&2
+  echo "下一步（任选其一）：" >&2
+  echo "  a) 先看现有备份：ls -1t backups/ 2>/dev/null ; ls -1t backups/db/pre_upgrade_*.sql.gz 2>/dev/null" >&2
+  echo "  b) 只回滚数据库（不需要快照）：" >&2
+  echo "     gunzip -c backups/db/pre_upgrade_*.sql.gz | docker exec -i ${MYSQL_CONTAINER:-aias-mysql} sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p\"\$MYSQL_ROOT_PASSWORD\" \"\$MYSQL_DATABASE\"'" >&2
+  echo "  c) 只回滚配置（不需要快照）：cp .env.bak-<时间戳> .env" >&2
+  echo "  d) 重新执行一次 ./deploy.sh 生成新快照，再运行本脚本" >&2
+  exit 1
+fi
+if [ ! -r "$SNAPSHOT_FILE" ]; then
+  echo -e "${RED}[rollback][错误]${NC} 部署快照不可读：$SNAPSHOT_FILE（检查文件权限）" >&2
+  exit 1
+fi
+
+# 快照可能是 Windows 侧写入的 CRLF，先规范化再 source（否则值尾部带 \r，容器名/路径全失效）
+# 用 cmp 做字节级比较：Git Bash 的 grep 会按文本模式吞掉 \r，检测不可靠
+SNAPSHOT_SRC="$SNAPSHOT_FILE"
+CLEAN_SNAPSHOT=""
+CLEAN_TMP="$(mktemp)"
+tr -d '\r' < "$SNAPSHOT_FILE" > "$CLEAN_TMP"
+if cmp -s "$CLEAN_TMP" "$SNAPSHOT_FILE"; then
+  rm -f "$CLEAN_TMP"
+else
+  CLEAN_SNAPSHOT="$CLEAN_TMP"
+  SNAPSHOT_SRC="$CLEAN_TMP"
+  warn "部署快照含 CRLF 行尾（Windows 写入），已按 LF 解析"
+fi
+if ! . "$SNAPSHOT_SRC"; then
+  if [ -n "$CLEAN_SNAPSHOT" ]; then rm -f "$CLEAN_SNAPSHOT"; fi
+  echo -e "${RED}[rollback][错误]${NC} 解析部署快照失败：$SNAPSHOT_FILE" >&2
+  echo "快照应为 KEY=VALUE 形式的 shell 片段，可用 cat $SNAPSHOT_FILE 检查内容。" >&2
+  exit 1
+fi
+if [ -n "$CLEAN_SNAPSHOT" ]; then rm -f "$CLEAN_SNAPSHOT"; fi
 
 SNAPSHOT_FILE="${SNAPSHOT_FILE:-backups/last-deploy.env}"
 ROLLBACK_IMAGE_TAG="${ROLLBACK_IMAGE_TAG:-}"
 SOURCE_COMMIT="${SOURCE_COMMIT:-}"
 SOURCE_DIR="${SOURCE_DIR:-../AIAS}"
+# 容器名以 .env / 环境变量为准，默认 aias-mysql（老部署可用 MYSQL_CONTAINER 覆盖）
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-aias-mysql}"
+
+if [ -z "${DEPLOY_TIME:-}" ] && [ -z "$ROLLBACK_IMAGE_TAG" ] && [ -z "$SOURCE_COMMIT" ]; then
+  warn "部署快照缺少 DEPLOY_TIME / ROLLBACK_IMAGE_TAG / SOURCE_COMMIT，本次只能覆盖数据库与配置"
+fi
 
 echo "---------------------------------------------"
 echo " 部署时间        : ${DEPLOY_TIME:-unknown}"
@@ -76,11 +120,12 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
   if [ -z "${DB_BACKUP:-}" ]; then
     warn "没有可用的数据库备份，跳过数据库恢复"
   else
+    [ -f .env ] || die "缺少 .env（数据库恢复需要 MYSQL_DATABASE / MYSQL_ROOT_PASSWORD）；先 cp .env.example .env 并填写后重试"
     set -a; . ./.env; set +a
     # 回滚前先对当前库做安全快照，回滚失败可反向恢复
     SAFE_DUMP="backups/db/pre_rollback_$(date +%Y%m%d_%H%M%S).sql.gz"
-    if docker inspect -f '{{.State.Running}}' aias-mysql 2>/dev/null | grep -q true; then
-      docker exec aias-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
+    if docker inspect -f '{{.State.Running}}' "$MYSQL_CONTAINER" 2>/dev/null | grep -q true; then
+      docker exec "$MYSQL_CONTAINER" sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --default-character-set=utf8mb4 --databases "$MYSQL_DATABASE"' 2>/dev/null | gzip > "$SAFE_DUMP" \
         && info "当前数据库已安全快照 -> $SAFE_DUMP"
     else
       warn "MySQL 未运行，先启动以执行恢复"
@@ -88,7 +133,7 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "db" ]; then
       sleep 20
     fi
     info "正在恢复数据库备份: $DB_BACKUP"
-    gunzip -c "$DB_BACKUP" | docker exec -i aias-mysql sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
+    gunzip -c "$DB_BACKUP" | docker exec -i "$MYSQL_CONTAINER" sh -c 'exec mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' \
       && info "数据库恢复完成" \
       || die "数据库恢复失败，可使用 $SAFE_DUMP 反向恢复当前状态"
     unset MYSQL_ROOT_PASSWORD MYSQL_PASSWORD REDIS_PASSWORD RABBITMQ_DEFAULT_PASS JWT_SECRET ADMIN_PASSWORD ADMIN_PASSWORD_HASH

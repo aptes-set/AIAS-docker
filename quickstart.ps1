@@ -83,7 +83,7 @@ if (Test-Path $envPath) {
         "# Sentinel-X 6.0 自动生成（quickstart.ps1）"
         "TZ=Asia/Shanghai"
         "MYSQL_ROOT_PASSWORD=$(New-Secret 24)"
-        "MYSQL_DATABASE=sentinel_x"
+        "MYSQL_DATABASE=aias"
         "MYSQL_USER=sentinel"
         "MYSQL_PASSWORD=$(New-Secret 24)"
         "REDIS_PASSWORD=$(New-Secret 24)"

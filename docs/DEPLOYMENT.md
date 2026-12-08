@@ -1,4 +1,4 @@
-# Sentinel-X 部署方案（本地 / 内网 / 公网）
+# AIAS 7.0 部署方案（本地 / 内网 / 公网）
 
 本文件只讲**部署差异**与**故障处理**；架构与运维命令见 `README.md`。
 
@@ -28,7 +28,7 @@
 ## 3. 本地/内网部署
 
 ```powershell
-cd D:\projects\sentinel-docker
+cd D:\projects\AIAS-docker
 copy .env.example .env      # 首次
 powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 ```
@@ -37,25 +37,38 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 - 完全离线：镜像已在本机时加 `-SkipSourceUpdate`（不拉源码/不 build），部署脚本不会联网。
 - 管理员初始密码在 `.env` 的 `ADMIN_PASSWORD`，部署结束会打印。
 
-## 4. 管理员账号与密码流程（重要）
+## 4. 库结构与管理员账号流程（重要，P0-1 后改版）
 
-设计是「**随机密码 + 首登强制改密**」，不存在固定弱密码：
+**库结构唯一来源是 backend Flyway**（`backend/src/main/resources/db/migration`，V1..V23）。
+MySQL 容器不再挂 `init.sql`：空 volume 时 backend 启动即全量建表，admin 由
+`AdminAccountInitializer` 在 Flyway 之后创建。设计仍是「**随机密码 + 首登强制改密**」：
 
 1. `deploy` 生成随机 `ADMIN_PASSWORD` 写入 `.env`；
-2. MySQL 初始化把密码写成占位值 `$sentinel-plain$<明文>`（不是合法 BCrypt，不能登录）；
-3. backend 启动时 `AdminPasswordInitializer` 检测占位值 → 用 `ADMIN_PASSWORD` 重新 BCrypt → 落库；
-4. 登录后 `must_change_password=1` 强制改密。
+2. backend 启动、Flyway 建表完成后，`AdminAccountInitializer` 检查 `admin`：
+   - 存在 → 什么都不做（绝不覆盖既有密码）；
+   - 不存在 → 用 `ADMIN_PASSWORD_HASH`（BCrypt 摘要，优先）或 `ADMIN_PASSWORD`（启动时哈希）创建；
+     两者都没有 → 生成随机密码并提示用 `reset-admin-password` 重置，明文不进日志；
+3. `user_role` 自动补 `role_id=1 (ADMIN)`；
+4. 新账号 `must_change_password=1`，登录后必须先改密（改密前业务接口一律 403）。
 
 **常见故障**：
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| admin 密码不对 | 已有数据库时 init 不重跑，改 `.env` 不生效 | `.\reset-admin-password.ps1` |
-| 提示占位密码未重哈希 | backend 的 `ADMIN_PASSWORD` 与库里占位明文不一致 | 同上，或把 `.env` 改回原值后 `--force-recreate backend` |
-| 登录 401 但密码确认无误 | 验证码/限流；看 backend 日志 | `docker logs sentinel-backend --tail 100` |
+| admin 密码不对 | 已有数据库里 admin 已存在，首次自举不会覆盖 | `.\reset-admin-password.ps1` |
+| `admin 自举失败` 或表不存在 | Flyway 没跑完 / 数据源连错库 | `docker logs aias-backend --tail 100`，确认 `flyway_schema_history` 有 7 条成功记录 |
+| 登录 401 但密码确认无误 | 验证码/限流/账号被锁 | `docker logs aias-backend --tail 100` |
 | 首次登录被要求改密 | 设计行为 | 改密后重新登录 |
 
-**离线重置原理**：把库改为占位值 + 重建 backend，启动时重哈希；不依赖 bcrypt/pip/网络。
+**离线重置原理**：`reset-admin-password` 直接把 `ADMIN_PASSWORD_HASH` 写库 + 重建 backend；
+不依赖 bcrypt/pip/网络。
+
+**空 volume 部署验收**（改完部署链必须跑）：
+
+```powershell
+cd D:\projects\AIAS
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-fresh-deploy.ps1
+```
 
 ## 5. 数据库乱码 / Illegal mix of collations
 
@@ -69,7 +82,7 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1
 **已有库修复**：
 
 ```powershell
-cd D:\projects\sentinel-docker
+cd D:\projects\AIAS-docker
 .\fix-charset.ps1 -DryRun   # 先看哪些表不一致
 .\fix-charset.ps1           # 执行 ALTER DATABASE + 每表 CONVERT
 ```
@@ -78,7 +91,7 @@ cd D:\projects\sentinel-docker
 
 ## 6. 离线部署清单
 
-- 镜像：`sentinel-x/{backend,frontend,ai-platform,engine}:4.0` 已在本机；
+- 镜像：`aias/{backend,frontend,ai-platform,engine}:7.0` 已在本机；
 - 源码：`SOURCE_DIR` 指向本机仓库；
 - 引擎工具：`engine/bin` 与 `engine/trivy-cache` 为构建输入，不随 git 分发；
 - 依赖：MySQL/Redis/RabbitMQ/Qdrant 镜像需预先 `docker save/load`。

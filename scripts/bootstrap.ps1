@@ -1,4 +1,4 @@
-﻿# AIAS 7.0 一键部署（Windows PowerShell）
+# AIAS 7.0 一键部署（Windows PowerShell）
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1 -SkipStart
@@ -105,36 +105,41 @@ if ($SkipStart) { Write-Ok 'SkipStart：只做检查'; exit 0 }
 Write-Step '启动 AIAS 栈'
 Push-Location $Root
 try {
-    docker compose -p aias -f docker-compose.yml -f docker-compose.engine-tools.yml up -d
+    docker compose -p aias -f docker-compose.yml up -d
     if ($LASTEXITCODE -ne 0) { Write-Bad 'docker compose up 失败'; exit 1 }
 } finally {
     Pop-Location
 }
 
 Write-Step '等待健康'
-$required = @('aias-mysql', 'aias-redis', 'aias-rabbitmq', 'aias-backend', 'aias-ai', 'aias-sandbox')
+$required = @('aias-mysql', 'aias-redis', 'aias-rabbitmq', 'aias-backend', 'aias-ai', 'aias-sandbox', 'aias-engine-tools')
 foreach ($c in $required) {
     if (-not (Wait-Healthy $c 240)) { Write-Bad "$c 未 healthy"; exit 1 }
     Write-Ok "$c healthy"
 }
 Start-Sleep -Seconds 3
 
-Write-Step '数据库检查'
-$sql = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$dbName'; SELECT COUNT(*) FROM $dbName.user_account WHERE username='admin' AND status=1 AND deleted=0;"
+Write-Step '数据库检查（Flyway + admin 自举）'
+$sql = @(
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$dbName';",
+  "SELECT COUNT(*) FROM $dbName.task;",
+  "SELECT COUNT(*) FROM $dbName.flyway_schema_history WHERE success=1;",
+  "SELECT COUNT(*) FROM $dbName.user_account WHERE username='admin' AND status=1 AND deleted=0;"
+) -join ' '
 $tmp = Join-Path $env:TEMP 'aias_bootstrap_db.sql'
 [IO.File]::WriteAllText($tmp, $sql, (New-Object Text.UTF8Encoding($false)))
 docker cp $tmp aias-mysql:/tmp/bootstrap_db.sql | Out-Null
 $rows = docker exec -e MYSQL_PWD=$rootPw aias-mysql sh -c 'mysql -uroot -N < /tmp/bootstrap_db.sql' 2>$null
 $rows = @($rows | Where-Object { $_ -ne '' })
-$tables = [int]($rows[0])
-$admin = [int]($rows[1])
-if ($tables -lt 38) { Write-Bad "表数不足: $tables"; exit 1 }
-if ($admin -ne 1) { Write-Bad "admin seed 缺失"; exit 1 }
-Write-Ok "DB $dbName tables=$tables admin=$admin"
+$tables = [int]($rows[0]); $flyway = [int]($rows[2]); $admin = [int]($rows[3])
+if ($tables -lt 20) { Write-Bad "表数不足: $tables（Flyway 未跑完？）"; exit 1 }
+if ($flyway -lt 7) { Write-Bad "flyway_schema_history 记录不足: $flyway"; exit 1 }
+if ($admin -ne 1) { Write-Bad 'admin 自举失败（AdminAccountInitializer 未生效）'; exit 1 }
+Write-Ok "DB $dbName tables=$tables flyway=$flyway admin=$admin"
 
 Write-Step 'HTTP smoke'
 $https = curl.exe -k -s -o NUL -w '%{http_code}' --max-time 15 https://localhost/
-$backend = curl.exe -s -o NUL -w '%{http_code}' --max-time 15 http://localhost:8080/actuator/health
+$backend = curl.exe -s -o NUL -w '%{http_code}' --max-time 15 http://localhost:18082/actuator/health
 if ($https -ne '200') { Write-Bad "frontend https=$https"; exit 1 }
 if ($backend -ne '200') { Write-Bad "backend health=$backend"; exit 1 }
 Write-Ok "frontend=$https backend=$backend"
@@ -143,6 +148,6 @@ Write-Host ''
 Write-Host 'AIAS 7.0 启动完成。' -ForegroundColor Green
 Write-Host "控制台: https://localhost/"
 Write-Host "管理员密码: $(Join-Path $Root 'admin_initial_password.txt')"
-Write-Host "backend: http://localhost:8080/actuator/health"
+Write-Host "backend: http://localhost:18082/actuator/health"
 
 exit 0

@@ -23,10 +23,9 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-aias}
       MYSQL_USER: ${MYSQL_USER:-sentinel}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
-      # 鍒濆绠＄悊鍛樺瘑鐮侊細浼樺厛浣跨敤 BCrypt 鍝堝笇锛圓DMIN_PASSWORD_HASH锛夛紱浠呮彁渚涙槑鏂?
-      # ADMIN_PASSWORD 鏃讹紝MySQL 鍒濆鍖栧啓鍏ュ崰浣嶅瘑鐮併€乥ackend 鍚姩鏃惰嚜鍔ㄩ噸鍝堝笇
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # P0-1: admin 账号不再由 MySQL 初始化脚本创建（旧 90-admin-user.sh / init.sql 已删除）。
+      # 空库时 backend 在 Flyway 建完表后由 AdminAccountInitializer 自举，
+      # 密码来源是 backend 服务上的 ADMIN_PASSWORD_HASH / ADMIN_PASSWORD。
       TZ: ${TZ:-Asia/Shanghai}
     command:
       - --character-set-server=utf8mb4
@@ -40,8 +39,11 @@ services:
     memswap_limit: 1024m
     volumes:
       - mysql_data:/var/lib/mysql
-      - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./mysql/90-admin-user.sh:/docker-entrypoint-initdb.d/90-admin-user.sh:ro
+      # P0-1 / P0-4：这里不再挂载 mysql/init.sql 与 mysql/90-admin-user.sh。
+      # 库结构由 backend Flyway（backend/src/main/resources/db/migration, V1..V23）唯一拥有：
+      # 空 volume 时 backend 启动即全量建表；admin 账号由 AdminAccountInitializer 在 Flyway
+      # 之后自举。旧的 init.sql 先建 21 张旧表 + 插入 admin，会让 Flyway 只能 baseline 到 V21，
+      # 随后 V22 报 “Table 'task_event' doesn't exist”。
     ports:
       # 鏈満璋冭瘯/鍚庣鍗曟祴鐩磋繛锛氬彧缁戝洖鐜紝鐢?3307 閬垮紑瀹夸富鍙兘瀛樺湪鐨?3306
       - "127.0.0.1:3307:3306"
@@ -135,6 +137,11 @@ services:
       AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai-platform:8100}
       AI_CONFIG_ENCRYPT_KEY: ${AI_CONFIG_ENCRYPT_KEY:-}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      # P2-07 Auth Lab: local acceptance needs the debug verification code (default off)
+      AUTH_LAB_DEBUG: ${AUTH_LAB_DEBUG:-false}
+      # P2-07 browser handoff: mode A host helper / mode B noVNC container
+      BROWSER_HELPER_URL: ${BROWSER_HELPER_URL:-http://host.docker.internal:18800}
+      BROWSER_NOVNC_URL: ${BROWSER_NOVNC_URL:-}
       AI_RATE_LIMIT_PER_MINUTE: ${AI_RATE_LIMIT_PER_MINUTE:-240}
       # 鐖櫕鍐呯綉鐩爣榛樿鎷掔粷锛涙巿鏉冨唴缃戦澏鍦烘樉寮忚 true
       CRAWLER_ALLOW_INTERNAL: ${CRAWLER_ALLOW_INTERNAL:-false}
@@ -272,7 +279,22 @@ services:
       # 鐭ヨ瘑搴撶洰褰曪紙闀滃儚鍐呴缃ず渚嬫枃妗ｏ紱鎵╁睍瑙?ai-platform/knowledge/README.md锛?
       KNOWLEDGE_DIR: knowledge
       # Agent 璋?backend REST 鎺ュ彛锛堢埇铏瓑锛夌殑鍐呯綉鍦板潃
+      # P0-3: 扫描工具侧车（nuclei/sqlmap/nikto/protocol_probe/trivy/kube-bench）
+      ENGINE_TOOLS_URL: ${ENGINE_TOOLS_URL:-http://engine-tools:8081}
       BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
+      # P3/P4: backend TaskRuntime worker (P2/P3 tasks are the only source of truth)
+      RUNTIME_WORKER_ENABLED: ${RUNTIME_WORKER_ENABLED:-0}
+      RUNTIME_WORKER_INTERVAL: ${RUNTIME_WORKER_INTERVAL:-2}
+      # P4.5：预算制（原来 6 步硬上限会把推理掐断；token 宁多勿省，用户明确要求）
+      RUNTIME_MAX_STEPS_PER_TASK: ${RUNTIME_MAX_STEPS_PER_TASK:-2000}
+      RUNTIME_MAX_SECONDS_PER_TASK: ${RUNTIME_MAX_SECONDS_PER_TASK:-21600}
+      RUNTIME_MAX_TOKENS_PER_TASK: ${RUNTIME_MAX_TOKENS_PER_TASK:-8000000}
+      # 默认 continuous：目标没完成就一直跑；只有 token 耗尽/模型无手段/用户停 才停
+      RUNTIME_BUDGET_MODE: ${RUNTIME_BUDGET_MODE:-continuous}
+      # 逃生阀：只有显式置 1 才在超预算时 finalize（默认关）
+      RUNTIME_HARD_STOP: ${RUNTIME_HARD_STOP:-0}
+      # 兼容旧变量名：新变量优先，保留它只为不让旧 .env 直接报错
+      RUNTIME_WORKER_MAX_STEPS: ${RUNTIME_WORKER_MAX_STEPS:-0}
       # 骞跺彂闄愬埗锛圠LM 璋冪敤淇″彿閲忥級
       ANALYZE_CONCURRENCY: ${ANALYZE_CONCURRENCY:-4}
       CHAT_CONCURRENCY: ${CHAT_CONCURRENCY:-8}
@@ -302,6 +324,9 @@ services:
       qdrant:
         condition: service_started
       sandbox-runner:
+        condition: service_started
+      # P0-3: 工具侧车随默认栈启动（AI 的 nuclei/sqlmap/nikto/protocol_probe 依赖它）
+      engine-tools:
         condition: service_started
     networks:
       - sentinel-net
@@ -371,6 +396,34 @@ services:
     shm_size: 512m
 
   # ---------------- 鍓嶇 Nginx ----------------
+  # ---------------- engine-tools：扫描工具侧车（P0-3 默认进栈） ----------------
+  # 为什么必须在基础 compose 里：AI 侧 ENGINE_TOOLS_URL 默认 http://engine-tools:8081，
+  # nuclei / sqlmap / nikto / protocol_probe / trivy / kube-bench 全部走它。
+  # 以前它只在 docker-compose.engine-tools.yml overlay 里，quickstart.ps1 / deploy.ps1
+  # 都只跑基础 compose → 开箱就断。overlay 现在保留为空壳（兼容旧命令行写法）。
+  engine-tools:
+    build:
+      context: ${SOURCE_DIR:-../AIAS}/engine
+      dockerfile: Dockerfile
+    image: aias/engine:7.0
+    container_name: aias-engine-tools
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
+      NUCLEI_TEMPLATES_DIR: /app/nuclei-templates
+    command: ["python", "-m", "core.tool_server"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/internal/tool/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - sentinel-net
+    mem_limit: 1536m
+
+
   frontend:
     build:
       context: ${SOURCE_DIR:-../AIAS}/frontend
