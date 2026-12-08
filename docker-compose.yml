@@ -318,6 +318,13 @@ services:
       APPROVAL_AUTO_RESUME: ${APPROVAL_AUTO_RESUME:-1}
       APPROVAL_RESUME_TIMEOUT: ${APPROVAL_RESUME_TIMEOUT:-120}
       AUDIT_LOG_DIR: ${AUDIT_LOG_DIR:-data/audit}
+      # P6 OOB：回连服务（token 在 URL 里鉴权；DNS 用 5353，生产由前置 DNAT 53→5353）
+      OOB_BASE_URL: ${OOB_BASE_URL:-http://ai-platform:8100}
+      OOB_PUBLIC_URL: ${OOB_PUBLIC_URL:-http://ai-platform:8100}
+      OOB_DOMAIN: ${OOB_DOMAIN:-oob.local}
+      OOB_DNS_PORT: ${OOB_DNS_PORT:-5353}
+      OOB_DNS_ENABLED: ${OOB_DNS_ENABLED:-1}
+      OOB_TOKEN_TTL: ${OOB_TOKEN_TTL:-3600}
     depends_on:
       redis:
         condition: service_healthy
@@ -346,6 +353,8 @@ services:
       - ${SOURCE_DIR:-../AIAS}/ai-platform/data:/app/data
       # 杩佺Щ鑴氭湰鍙鎸傝浇锛氳"SQL 绉嶅瓙 鈫?浠ｇ爜鐩綍"鐨勪竴鑷存€ф祴璇曡兘鍦ㄥ鍣ㄥ唴璺?
       - ${SOURCE_DIR:-../AIAS}/migration:/app/migration:ro
+      # P5/P6 夜跑：验收脚本随仓库走，容器内直接跑（docker exec aias-ai python /app/scripts/...）
+      - ${SOURCE_DIR:-../AIAS}/scripts:/app/scripts:ro
       # 闀滃儚澶栨墜宸ュ畨瑁呯殑娴嬭瘯渚濊禆锛坧ytest 绛夛級锛岃法瀹瑰櫒閲嶅缓淇濈暀
       - sentinel_ai_pylibs:/home/appuser/.local
 
