@@ -176,6 +176,10 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/engine
       dockerfile: Dockerfile
+      # P12-D：docker build 不继承系统代理，trivy / kube-bench 下载需要显式 build-arg
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
     image: aias/engine:7.0
@@ -415,6 +419,10 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/engine
       dockerfile: Dockerfile
+      # P12-D：docker build 不继承系统代理，trivy / kube-bench 下载需要显式 build-arg
+      args:
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
     image: aias/engine:7.0
     container_name: aias-engine-tools
     restart: unless-stopped
