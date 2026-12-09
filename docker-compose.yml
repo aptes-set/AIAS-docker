@@ -353,6 +353,12 @@ services:
       - ${SOURCE_DIR:-../AIAS}/ai-platform/app:/app/app
       - ${SOURCE_DIR:-../AIAS}/ai-platform/knowledge:/app/knowledge
       - ${SOURCE_DIR:-../AIAS}/ai-platform/tests:/app/tests
+      # 2026-12-10 审计 NEW-06：tools/auth-browser-helper.py 的单测要读源码。
+      # 只读挂载（helper 本身跑在自己的容器里，这里只是让 aias-ai 里的用例能加载它）。
+      - ${SOURCE_DIR:-../AIAS}/tools:/app/tools:ro
+      # 同理：ai-platform/scripts/（probe_capabilities.py / bench_duplicate_rate.py）
+      # 在容器里没有挂载点，3 条 runtime 契约用例原本永久失败。
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/scripts:/app/ai-scripts:ro
       # 鐗堟湰绾︽潫娴嬭瘯瑕佽浠撳簱閲岀殑 requirements锛堥暅鍍忛噷鐨勬槸鏋勫缓鏃跺揩鐓э級
       - ${SOURCE_DIR:-../AIAS}/ai-platform/requirements.txt:/app/requirements.txt:ro
       - ${SOURCE_DIR:-../AIAS}/ai-platform/data:/app/data
