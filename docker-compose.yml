@@ -498,8 +498,11 @@ services:
 
 networks:
   sentinel-net:
+    # Phase 5.1（2026-12-10）：真实网络名改成 aias-net，compose 的键仍是 sentinel-net，
+    # 这样 8 个服务的 - sentinel-net 不用逐个改，外部脚本引用旧名也不会炸。
+    # 旧网络 sentinel-net 按 N-26 保留一个版本（空网络）作兼容别名。
     external: true
-    name: sentinel-net
+    name: aias-net
   # P4-1锛氬彧鏈?ai-platform 涓?sandbox-runner 鍔犲叆锛涘叾浠栨湇鍔＄湅涓嶅埌 runner
   sx-sandbox-net:
     external: true
