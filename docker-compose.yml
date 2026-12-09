@@ -330,6 +330,14 @@ services:
       OOB_DNS_PORT: ${OOB_DNS_PORT:-5353}
       OOB_DNS_ENABLED: ${OOB_DNS_ENABLED:-1}
       OOB_TOKEN_TTL: ${OOB_TOKEN_TTL:-3600}
+      # N-20：trivy 漏洞库自检（引擎用的那份库以只读方式挂进来，自检与引擎看到
+      # 的是同一份文件/mtime）；>7 天算过期，结果仍返回但带 warning。
+      TRIVY_CACHE_OVERRIDE: /opt/trivy-db-override
+      TRIVY_DB_MAX_AGE_DAYS: ${TRIVY_DB_MAX_AGE_DAYS:-7}
+      # N-21：内置 MCP 清单（全部 enabled=false，启用写用户级 state；
+      # 清单是"我们知道怎么接"，不是"现在就允许连"）
+      MCP_CONFIG: ${MCP_CONFIG:-/app/config/mcp_builtin.json}
+      MCP_BUILTIN_CONFIG: ${MCP_BUILTIN_CONFIG:-/app/config/mcp_builtin.json}
     depends_on:
       redis:
         condition: service_healthy
@@ -368,6 +376,11 @@ services:
       - ${SOURCE_DIR:-../AIAS}/scripts:/app/scripts:ro
       # 闀滃儚澶栨墜宸ュ畨瑁呯殑娴嬭瘯渚濊禆锛坧ytest 绛夛級锛岃法瀹瑰櫒閲嶅缓淇濈暀
       - sentinel_ai_pylibs:/home/appuser/.local
+      # N-21：内置 MCP 清单（ai-platform/config 不在镜像里，挂进来只读）
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/config:/app/config:ro
+      # N-20：同一份 trivy db（只读）给平台侧自检读，保证"引擎看的库"和
+      # "自检看的库"是同一份文件（mtime 一致，过期判定才有意义）
+      - ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache}:/opt/trivy-db-override:ro
 
   # ---------------- P4-1 浠诲姟绾ф矙绠辨墽琛岃€咃紙ADR-007锛?----------------
   # 涓轰粈涔堝崟鐙竴涓湇鍔★細鍒涘缓鍛藉悕绌洪棿 + 鎸?overlayfs 闇€瑕?root+privileged锛?
@@ -436,6 +449,13 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-SentinelDev_Internal_ChangeMe_2026}
       NUCLEI_TEMPLATES_DIR: /app/nuclei-templates
+    # N-20：trivy 漏洞库覆盖位。镜像里已烘焙一份快照（engine/Dockerfile），
+    # 挂上这个宿主目录后 trivy 改用这里的库 —— 运维可以外部更新，不必重建镜像。
+    # 宿主目录在 AIAS-docker/.gitignore 的 `volumes/` 下，不进仓库。
+    # 空目录会盖住镜像内的库（bind mount 语义）：先按 docs/work/phase4.md 的
+    # "seed" 步骤把 db 放进去，再 up -d。
+    volumes:
+      - ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache}:/app/.trivy-cache
     command: ["python", "-m", "core.tool_server"]
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8081/internal/tool/health >/dev/null || exit 1"]
