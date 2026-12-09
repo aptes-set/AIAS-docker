@@ -283,7 +283,8 @@ services:
       ENGINE_TOOLS_URL: ${ENGINE_TOOLS_URL:-http://engine-tools:8081}
       BACKEND_URL: ${BACKEND_URL:-http://backend:8080}
       # P3/P4: backend TaskRuntime worker (P2/P3 tasks are the only source of truth)
-      RUNTIME_WORKER_ENABLED: ${RUNTIME_WORKER_ENABLED:-0}
+      RUNTIME_WORKER_ENABLED: ${RUNTIME_WORKER_ENABLED:-1}
+      RUNTIME_PAUSE_FILE: ${RUNTIME_PAUSE_FILE:-/tmp/runtime.pause}
       RUNTIME_WORKER_INTERVAL: ${RUNTIME_WORKER_INTERVAL:-2}
       # P4.5：预算制（原来 6 步硬上限会把推理掐断；token 宁多勿省，用户明确要求）
       RUNTIME_MAX_STEPS_PER_TASK: ${RUNTIME_MAX_STEPS_PER_TASK:-2000}
