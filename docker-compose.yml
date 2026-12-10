@@ -116,6 +116,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-aias}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-sentinel}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
+      # Phase 5.4（2026-12-11 B5）：http_exchange → http_exchange_v2 迁移开关。
+      # 默认全 0 = 产品行为不变（只写 v1、只读 v1）；打开后 v2 是旁路观察表。
+      HTTP_EXCHANGE_DUAL_WRITE: ${HTTP_EXCHANGE_DUAL_WRITE:-0}
+      HTTP_EXCHANGE_READ_V2: ${HTTP_EXCHANGE_READ_V2:-0}
       # Redis
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
