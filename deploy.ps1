@@ -187,8 +187,17 @@ foreach ($n in $names) { if ($n -eq "aias-mysql") { $mysqlRunning = $true } }
 if ($mysqlRunning) {
     # 容器内完成 dump（避免 PowerShell 文本管道损坏二进制流），再 docker cp 取出
     Write-Info "检测到运行中的数据库，升级前备份..."
-    docker exec aias-mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --triggers --databases "$MYSQL_DATABASE" > /tmp/upgrade_dump.sql' 2>$null
-    if ($LASTEXITCODE -eq 0) {
+    $dumpPassword = ""
+    $dumpRootLine = Select-String -Path ".env" -Pattern "^MYSQL_ROOT_PASSWORD=(.+)$" | Select-Object -First 1
+    if ($dumpRootLine) { $dumpPassword = $dumpRootLine.Matches[0].Groups[1].Value }
+    # 密码走 MYSQL_PWD：命令行 -p 会让 mysqldump 打 warning，而本脚本 ErrorActionPreference=Stop
+    # 会把它当成终止错误，导致"第二次 deploy"在备份步骤直接退出（A0-5 复现）。
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    docker exec -e "MYSQL_PWD=$dumpPassword" aias-mysql sh -c 'exec mysqldump -uroot --single-transaction --routines --triggers --databases "$MYSQL_DATABASE" > /tmp/upgrade_dump.sql' 2>&1 | Out-Null
+    $dumpExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($dumpExit -eq 0) {
         docker cp "aias-mysql:/tmp/upgrade_dump.sql" "backups\db\pre_upgrade_$Ts.sql"
         docker exec aias-mysql rm -f /tmp/upgrade_dump.sql 2>$null
         $dumpFile = "backups\db\pre_upgrade_$Ts.sql"
@@ -255,6 +264,31 @@ Wait-Service -Name "aias-ai" -Mode "running"
 Wait-Service -Name "aias-engine" -Mode "running"
 Wait-Service -Name "aias-engine-tools"
 Wait-Service -Name "aias-frontend" -Mode "running"
+
+# =============================================================
+# 8.5/9 应用账号（aias）幂等补建（B0-2 / N-45②）
+# =============================================================
+# MySQL 只在**空 datadir** 上按 MYSQL_USER 建用户：老卷起新库不补建，backend 报 1045。
+# 这里在 `up -d` 且 healthy 之后跑一次 AIAS 仓里的公共脚本；脚本自身幂等
+# （已存在会打印 `ensure_app_user: already ok`），失败必须非零退出、不许静默。
+Write-Step "8.5/9 应用账号（aias）自检"
+$mysqlRootPassword = ""
+$rootLine = Select-String -Path ".env" -Pattern "^MYSQL_ROOT_PASSWORD=(.+)$" | Select-Object -First 1
+if ($rootLine) { $mysqlRootPassword = $rootLine.Matches[0].Groups[1].Value }
+if (-not $mysqlRootPassword) {
+    Die "无法从 .env 读取 MYSQL_ROOT_PASSWORD，不能执行 ensure_app_user.ps1"
+}
+$ensureAppUser = Join-Path $SourceDir "scripts\migrate\ensure_app_user.ps1"
+if (-not (Test-Path -LiteralPath $ensureAppUser)) {
+    Die "找不到应用账号脚本: $ensureAppUser（源码目录 $SourceDir 下缺少 scripts/migrate/ensure_app_user.ps1）"
+}
+Write-Info "调用 $ensureAppUser"
+& powershell -NoProfile -ExecutionPolicy Bypass -File $ensureAppUser `
+    -Host 127.0.0.1 -Port 3307 -User root -Password $mysqlRootPassword
+if ($LASTEXITCODE -ne 0) {
+    Die "ensure_app_user 失败（exit=$LASTEXITCODE）：aias 用户未就绪，backend 会报 1045"
+}
+Write-Info "应用账号就绪（ensure_app_user exit=0）"
 
 # =============================================================
 # 9/9 输出访问地址

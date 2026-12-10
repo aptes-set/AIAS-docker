@@ -130,6 +130,27 @@ if (-not $healthy) {
     Warn "backend 未在预期时间内 healthy，请查看：docker compose logs backend --tail=200"
 }
 
+# ---- 应用账号（aias）幂等补建（B0-2 / N-45②）--------------------------------
+# 与 deploy.ps1 同一套逻辑：MySQL 只在空 datadir 上建 MYSQL_USER，老卷起新库不补建，
+# backend 会 1045。脚本幂等（已存在 → `ensure_app_user: already ok`），失败必须非零。
+$mysqlRootPassword = ""
+$rootLine = Select-String -Path $envPath -Pattern '^MYSQL_ROOT_PASSWORD=(.+)$' | Select-Object -First 1
+if ($rootLine) { $mysqlRootPassword = $rootLine.Matches[0].Groups[1].Value }
+if (-not $mysqlRootPassword) {
+    Die "无法从 .env 读取 MYSQL_ROOT_PASSWORD，不能执行 ensure_app_user.ps1"
+}
+$ensureAppUser = if ($sourceDir) { Join-Path $sourceDir "scripts\migrate\ensure_app_user.ps1" } else { "" }
+if (-not $ensureAppUser -or -not (Test-Path -LiteralPath $ensureAppUser)) {
+    Die "找不到应用账号脚本: $ensureAppUser（源码目录 '$sourceDir' 下缺少 scripts/migrate/ensure_app_user.ps1）"
+}
+Info "调用 $ensureAppUser"
+& powershell -NoProfile -ExecutionPolicy Bypass -File $ensureAppUser `
+    -Host 127.0.0.1 -Port 3307 -User root -Password $mysqlRootPassword
+if ($LASTEXITCODE -ne 0) {
+    Die "ensure_app_user 失败（exit=$LASTEXITCODE）：aias 用户未就绪，backend 会报 1045"
+}
+Info "应用账号就绪（ensure_app_user exit=0）"
+
 $front = docker inspect -f '{{.State.Status}}' aias-frontend 2>$null
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
