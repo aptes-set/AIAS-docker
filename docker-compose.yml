@@ -186,6 +186,10 @@ services:
       args:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
+        # N-37：默认不带 trivy 库（镜像 ~1.4GB）。库改挂宿主 volume
+        # ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache} -> /app/.trivy-cache；
+        # 需要"镜像内置库"的离线场景才设 WITH_TRIVY_DB=1 重建。
+        WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
     image: aias/engine:7.0
@@ -380,6 +384,10 @@ services:
       - ${SOURCE_DIR:-../AIAS}/ai-platform/data:/app/data
       # 杩佺Щ鑴氭湰鍙鎸傝浇锛氳"SQL 绉嶅瓙 鈫?浠ｇ爜鐩綍"鐨勪竴鑷存€ф祴璇曡兘鍦ㄥ鍣ㄥ唴璺?
       - ${SOURCE_DIR:-../AIAS}/migration:/app/migration:ro
+      # N-41（2026-12-11 B7-4）：labs/ 靶场树只读挂入 /app/labs。容器内的
+      # test_business_rules / test_flag_probe / test_phar_cmdi_tools / test_source_audit
+      # 按 ROOT/labs 找 fixture，没有它就只有 21 条 skip；:ro 保证测试不会写宿主。
+      - ${SOURCE_DIR:-../AIAS}/labs:/app/labs:ro
       # P5/P6 夜跑：验收脚本随仓库走，容器内直接跑（docker exec aias-ai python /app/scripts/...）
       - ${SOURCE_DIR:-../AIAS}/scripts:/app/scripts:ro
       # 闀滃儚澶栨墜宸ュ畨瑁呯殑娴嬭瘯渚濊禆锛坧ytest 绛夛級锛岃法瀹瑰櫒閲嶅缓淇濈暀
@@ -450,6 +458,10 @@ services:
       args:
         HTTP_PROXY: ${HTTP_PROXY:-}
         HTTPS_PROXY: ${HTTPS_PROXY:-}
+        # N-37：默认不带 trivy 库（镜像 ~1.4GB）。库改挂宿主 volume
+        # ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache} -> /app/.trivy-cache；
+        # 需要"镜像内置库"的离线场景才设 WITH_TRIVY_DB=1 重建。
+        WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
     image: aias/engine:7.0
     container_name: aias-engine-tools
     restart: unless-stopped

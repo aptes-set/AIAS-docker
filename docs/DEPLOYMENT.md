@@ -123,3 +123,12 @@ curl.exe -s http://127.0.0.1:8080/actuator/health
    可用源：docker.m.daocloud.io、docker.1ms.run、docker.xuanyuan.me。
 
 CP-7 真实实验室即用方案 2 完成（kind + registry + trivy，见 scripts/cp7_live_lab.ps1）。
+
+## 9. OOB DNS 回连前置（N-15）
+
+OOB 的 DNS 回调监听在 **5353/UDP**（ai-platform 非 root，绑不了 53）。生产必须
+前置 **DNAT 53→5353**，或把 `<token>.oob.<domain>` 解析到 5353，否则盲打类漏洞
+（SSRF/盲注/Log4j）拿不到 DNS 回连证据。
+
+完整步骤、compose 端口映射示例与自检命令（`dig` / Windows `Resolve-DnsName`）
+见 [`DEPLOY.md` 第 1 节](DEPLOY.md#1-oob-dns-回连n-15)。
