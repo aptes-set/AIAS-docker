@@ -248,6 +248,7 @@ services:
     container_name: aias-ai
     restart: unless-stopped
     environment:
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.1}
       TZ: ${TZ:-Asia/Shanghai}
       # LLM锛圤penAI 鍏煎鎺ュ彛锛涘嚟鎹粎缁忕幆澧冨彉閲忔敞鍏ワ紝绂佹鍐欏叆闀滃儚/婧愮爜锛?
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
