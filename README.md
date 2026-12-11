@@ -1,31 +1,52 @@
-# AIAS 8.0 Docker 部署仓库
+# AIAS-docker
 
-本仓库承载 AIAS 8.0 的部署资产：Compose 编排、一键部署/回滚/健康检查、数据库初始化、Nginx、Prometheus。
+**AIAS 8.0 的部署仓库**：Compose 编排、一键部署 / 回滚 / 健康检查、Nginx、Prometheus 监控。
 
-业务源码位于同级仓库：
+源码在独立仓库 [aptes-set/AIAS](https://github.com/aptes-set/AIAS)，两个仓库**必须放在同级目录**（部署脚本默认去 `..\AIAS` 找源码）。
 
-```text
-D:\projects\AIAS
-D:\projects\AIAS-docker
-```
+> 版本对应：源码仓 `v8.0.0` ↔ 本仓 `v8.0.0`。
+> 已知偏差：Compose 与部署脚本里的镜像标签仍写作 `7.0`（`aias/backend:7.0` 等），属历史命名，不影响部署。
 
-> 版本对应：源码仓库 tag `v8.0.0` ↔ 本仓库 tag `v8.0.0`。
-> 已知偏差：Compose 与部署脚本里的**镜像 tag 仍写作 `7.0`**（`aias/backend:7.0` 等），
-> 属历史命名，未随 8.0 改名；对齐工作排在下一批（一键部署口径对齐），当前不影响部署。
-
-> 当前状态以源码仓库 [docs/STATE-MASTER.md](../AIAS/docs/STATE-MASTER.md) 为准。
-> 本仓库只负责部署，不重复定义项目完成度。
+> ⚠️ 仅用于**已获授权**的目标或你自己的实验环境。整套服务面向单机内网部署，不对公网开放。
 
 ---
 
-## 1. 服务组成
+## 一条命令起栈
+
+前提：Docker Desktop（含 Compose v2）、Git、磁盘 ≥ 20 GB。
+
+**Windows**
+
+```powershell
+git clone https://github.com/aptes-set/AIAS.git
+git clone https://github.com/aptes-set/AIAS-docker.git
+cd AIAS-docker
+.\deploy.ps1
+```
+
+**Linux / macOS**
+
+```bash
+git clone https://github.com/aptes-set/AIAS.git
+git clone https://github.com/aptes-set/AIAS-docker.git
+cd AIAS-docker
+./deploy.sh
+```
+
+脚本自动完成：环境检测 → Docker 检测 → 生成随机凭据 → 取源码 → 构建镜像 → 初始化数据库（含升级前备份）→ 启动 → 健康检查 → 打印地址与管理员密码。**首次 10–20 分钟**。
+
+完整的部署、配置、排错、内网开放步骤见源码仓的 **[QUICKSTART.md](https://github.com/aptes-set/AIAS/blob/main/QUICKSTART.md)**。
+
+---
+
+## 服务组成
 
 ```text
-frontend       aias-frontend       Vue 3 + Nginx
+frontend       aias-frontend       Vue 3 + Nginx（80 / 443）
 backend        aias-backend        Spring Boot 4.1.2（Flyway 建库 + admin 自举）
-ai             aias-ai             FastAPI / LLM-Core
+ai             aias-ai             FastAPI / LLM-Core（内置）
 engine         aias-engine         Python 扫描引擎
-engine-tools   aias-engine-tools   nuclei/sqlmap/nikto/protocol_probe/trivy/kube-bench 侧车
+engine-tools   aias-engine-tools   nuclei / sqlmap / nikto / trivy / kube-bench 侧车
 sandbox        aias-sandbox        sandbox-runner
 
 mysql          aias-mysql          MySQL 8.0
@@ -34,146 +55,121 @@ rabbitmq       aias-rabbitmq       RabbitMQ 3
 qdrant         aias-qdrant         Qdrant 1.12.4
 ```
 
-共 10 个服务：6 个业务 + 4 个基础设施。  
-Nginx 在 frontend 容器内，不是独立服务；`migration/` 是迁移目录，不是业务服务。
-
-> P0-1/P0-3（2026-12-08）：`engine-tools` 已并入默认 compose；MySQL 容器不再执行建表脚本，
-> 库结构与 admin 账号由 backend（Flyway + AdminAccountInitializer）负责，详见
-> [mysql/README.md](mysql/README.md)。
+共 10 个服务：6 个业务 + 4 个基础设施。Nginx 在 frontend 容器内，不是独立服务。
 
 ---
 
-## 2. 一条命令启动
+## 端口
 
-Windows：
+| 端口 | 绑定 | 用途 |
+|---|---|---|
+| `80` / `443` | `0.0.0.0` | 前端 + 反向代理（对内网开放） |
+| `3307` → 3306 | `127.0.0.1` | MySQL（仅本机调试用） |
+| `18082` → 8080 | `127.0.0.1` | 后端直连（仅本机调试用） |
 
-```powershell
-cd D:\projects\AIAS-docker
-Copy-Item .env.example .env   # 首次
-.\quickstart.ps1
-```
-
-Linux / macOS / WSL：
-
-```bash
-cd AIAS-docker
-cp .env.example .env
-./quickstart.sh
-```
-
-首次会生成随机 `.env`，构建镜像，启动 10 个服务（含 engine-tools），等待 backend healthy，并打印 `https://localhost` 与管理员初始密码。
-
-空 volume 部署（Flyway 全量建表 + admin 自举）单独验收：
-
-```powershell
-cd D:\projects\AIAS
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-fresh-deploy.ps1
-```
+数据库和后端管理端口**只绑本机**，这是有意的：对外只暴露 80/443。
 
 ---
 
-## 3. 检查
+## 检查
 
 ```powershell
 docker compose ps
 docker compose logs -f aias-backend
-docker compose logs -f aias-ai
-docker compose logs --tail=200 aias-engine
-.\health-check.sh
+docker compose logs --tail=200 aias-ai
 ```
 
 访问：
 
 ```text
-http://localhost/
-https://localhost/
+http://127.0.0.1/            本机
+http://<内网IP>/             同内网其它机器
+https://<内网IP>/            自签名证书，浏览器提示风险点"继续"
 ```
+
+默认账号 `admin`，密码由部署脚本随机生成并打印（也在 `.env` 的 `ADMIN_PASSWORD`），首次登录强制改密。
 
 ---
 
-## 4. 停止与数据
+## 停止与数据
 
 ```powershell
-docker compose down
+docker compose down          # 停服务，保留数据
+.\quickstart.ps1 -Down       # 等价入口
+.\quickstart.ps1 -Reset      # 停并删数据卷（丢库，慎用）
 ```
 
-不要删除数据卷：
+**不要手动删除这些卷：**
 
 ```text
-mysql_data
-redis_data
-rabbitmq_data
-qdrant_data
-sentinel_ai_pylibs
-sx_task_workspaces
+mysql_data      redis_data      rabbitmq_data      qdrant_data
+sentinel_ai_pylibs              sx_task_workspaces
 ```
 
-删除 `mysql_data` 会丢数据库。
+删 `mysql_data` = 丢数据库。
 
 ---
 
-## 5. 升级
+## 备份、升级、回滚
 
 ```powershell
-cd D:\projects\AIAS-docker
-git pull
-git -C ..\AIAS pull
-.\deploy.ps1
-.\health-check.sh
-```
+# 备份数据库（upgrade 时 deploy 脚本也会自动 dump 一次）
+.\backup-db.ps1
 
-升级前：
+# 升级
+cd AIAS-docker; git pull
+cd ..\AIAS;     git pull
+cd ..\AIAS-docker; .\deploy.ps1
 
-```text
-备份 MySQL
-备份 .env / compose
-保留旧镜像标签
-确认回滚路径
-```
-
----
-
-## 6. 回滚
-
-```powershell
+# 回滚（依赖旧镜像标签 + 数据库备份）
 .\rollback.sh
 ```
 
-回滚前确认：
-
-```text
-旧镜像仍存在
-数据库备份可用
-旧 compose/.env 仍在
-```
+回滚前确认三件事：旧镜像还在（`docker images | findstr rollback`）、数据库备份可用、旧的 compose / `.env` 未被覆盖。
 
 ---
 
-## 7. 关键环境变量
+## 关键环境变量
 
-```text
-SOURCE_DIR
-MYSQL_DATABASE
-MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD
-REDIS_PASSWORD
-RABBITMQ_DEFAULT_PASS
-JWT_SECRET
-AI_CONFIG_ENCRYPT_KEY
-INTERNAL_API_TOKEN
-CORS_ALLOWED_ORIGINS
-ADMIN_PASSWORD            # 空库时由 backend 自举 admin 用；must_change_password=1
-ADMIN_PASSWORD_HASH       # 可选，BCrypt 摘要，优先于 ADMIN_PASSWORD
-ENGINE_TOOLS_URL          # 默认 http://engine-tools:8081（默认栈已含该服务）
-OPENAI_API_KEY / OPENAI_BASE_URL / LLM_MODEL
-```
+配置写在 `.env`（由 `env/.env.example` 生成，首次部署自动填随机值）。
 
-`.env` 含真实密钥，不能提交 Git。
+| 变量 | 作用 |
+|---|---|
+| `SOURCE_DIR` | 源码目录（默认 `../AIAS`） |
+| `MYSQL_DATABASE` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` | 数据库 |
+| `REDIS_PASSWORD` / `RABBITMQ_DEFAULT_PASS` | 缓存与队列 |
+| `JWT_SECRET` | 后端签名密钥（≥32 字节） |
+| `AI_CONFIG_ENCRYPT_KEY` | 敏感字段 AES-256-GCM 主密钥（backend 与 ai 必须一致） |
+| `INTERNAL_API_TOKEN` | 内部接口 `X-Internal-Token` |
+| `CORS_ALLOWED_ORIGINS` | 允许的前端来源，**开放内网访问时必须加内网地址** |
+| `ADMIN_PASSWORD` / `ADMIN_PASSWORD_HASH` | 空库时的初始管理员（后者优先，BCrypt 摘要） |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` / `LLM_MODEL` | 模型接入（BYOK，留空则离线确定性模式） |
+
+`.env` 含真实凭据，**不能提交 Git**。
 
 ---
 
-## 8. 当前边界
+## 开放内网访问（默认只本机）
 
-- 当前是原型/内部演示，不是生产级部署。
-- Docker/E2E 本轮已复跑：空 volume 部署 16/16、真实栈 E2E 54/54、engine-tools healthy；但 P5–P11 能力仍未完成，不能按生产可发布宣传。
-- AI 服务当前要求 BYOK；未配置用户 Key 时任务会返回错误，不静默回退。
-- 详细已知问题见 [docs/00-CURRENT-STATE.md](../AIAS/docs/00-CURRENT-STATE.md)。
+三处必须同时改，少一处就会遇到"页面能开但接口 403 / CORS 报错"：
+
+1. `.env` 的 `CORS_ALLOWED_ORIGINS` 加上 `http://<内网IP>`
+2. 确认 `docker-compose.yml` 里 frontend 是 `80:80`
+3. 防火墙放行 80/443，**不要**把 3307 / 18082 放出去
+
+改完重建：`docker compose up -d --force-recreate backend frontend`。
+
+---
+
+## 已知边界
+
+- 单机内网、单租户、不对公网开放；不做多租户隔离。
+- AI 能力依赖模型 Key（BYOK）；无 Key 时进入确定性离线模式，效果显著下降。
+- phar / cmdi 用模拟靶场，判据一致但不构成真实 RCE 证据。
+- 完整清单见源码仓 [docs/00-LIMITS-AND-EXCLUSIONS.md](https://github.com/aptes-set/AIAS/blob/main/docs/00-LIMITS-AND-EXCLUSIONS.md)。
+
+---
+
+## License
+
+Apache License 2.0，见源码仓 [LICENSE](https://github.com/aptes-set/AIAS/blob/main/LICENSE)。
