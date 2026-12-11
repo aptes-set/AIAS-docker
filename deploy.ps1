@@ -42,6 +42,40 @@ $freeGb = [math]::Round($drive.Free / 1GB, 1)
 if ($freeGb -lt 20) { Die "磁盘剩余空间不足 20GB（当前 $freeGb GB）" }
 Write-Info "git 检查通过；磁盘 $($drive.Name) 剩余 $freeGb GB"
 
+# -------------------------------------------------------------
+# 端口预检：80 / 443 / 3307 / 18082
+# 已有栈在跑（升级场景）时跳过，否则会误报自己占用。
+# -------------------------------------------------------------
+$stackRunning = @(docker ps --filter "label=com.docker.compose.project=aias" --format "{{.Names}}" 2>$null).Count -gt 0
+if ($stackRunning) {
+    Write-Info "检测到 AIAS 栈已在运行：按升级模式继续，跳过端口预检"
+} else {
+    $portMap = [ordered]@{
+        80    = "前端 HTTP（.env 的 FRONTEND_PORT 或 compose 里 frontend 的 80:80）"
+        443   = "前端 HTTPS"
+        3307  = "MySQL 映射端口（compose 里 mysql 的 127.0.0.1:3307:3306）"
+        18082 = "后端直连端口（compose 里 backend 的 127.0.0.1:18082:8080）"
+    }
+    $busy = @()
+    foreach ($p in $portMap.Keys) {
+        $conn = Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue
+        if ($conn) {
+            $ownerPid = ($conn | Select-Object -First 1 -ExpandProperty OwningProcess)
+            $procName = try { (Get-Process -Id $ownerPid -ErrorAction Stop).ProcessName } catch { "unknown" }
+            $busy += "$p（被 $procName / PID $ownerPid 占用）"
+        }
+    }
+    if ($busy.Count -gt 0) {
+        Write-Warn2 "以下端口已被占用："
+        $busy | ForEach-Object { Write-Warn2 "  - $_" }
+        Write-Warn2 "处理方式（任选其一）："
+        Write-Warn2 "  1) 停掉占用进程：Stop-Process -Id <PID>"
+        Write-Warn2 "  2) 改端口映射：编辑 docker-compose.yml 里对应服务的 ports，再重跑本脚本"
+        Die "端口冲突，已中止（未做任何改动）"
+    }
+    Write-Info "端口检查通过（80 / 443 / 3307 / 18082 均空闲）"
+}
+
 # =============================================================
 # 2/9 Docker 检测
 # =============================================================
@@ -159,23 +193,35 @@ if ($legacyDb -or $legacyUser) {
 "@
     }
     if ($MigrateLegacyDb -and $hasVolume) {
-        Write-Info "开始迁移旧库 sentinel_x -> aias（先 dump 再导入）..."
+        Write-Info "开始迁移旧库 sentinel_x -> aias（导出 → 建库 → 导入 → 校验）..."
         $rootLineTmp = Select-String -Path ".env" -Pattern "^MYSQL_ROOT_PASSWORD=(.+)$" | Select-Object -First 1
         $rootPw = if ($rootLineTmp) { $rootLineTmp.Matches[0].Groups[1].Value } else { "" }
         $bak = "backups\db\legacy-$Ts.sql"
         New-Item -ItemType Directory -Force -Path "backups\db" | Out-Null
-        docker exec aias-mysql sh -c "exec mysqldump -uroot -p'$rootPw' --single-transaction --routines --triggers --databases sentinel_x > /tmp/legacy.sql" 2>$null
+
+        # 1) 导出：不带 --databases，避免 dump 里出现 CREATE/USE sentinel_x，
+        #    否则必须做字符串替换 —— 而 PowerShell 5.1 的 Get-Content/Set-Content
+        #    会引入 BOM 与编码损坏（实测中文被破坏、导入直接语法错）。
+        docker exec -e "MYSQL_PWD=$rootPw" aias-mysql sh -c "exec mysqldump -uroot --single-transaction --routines --triggers sentinel_x > /tmp/legacy.sql" 2>$null
         if ($LASTEXITCODE -ne 0) { Die "旧库导出失败，已中止（未修改 .env）" }
         docker cp "aias-mysql:/tmp/legacy.sql" $bak | Out-Null
-        docker exec aias-mysql rm -f /tmp/legacy.sql 2>$null
         Write-Info "旧库已备份: $bak"
-        Get-Content $bak -Raw | ForEach-Object { $_ -replace '`sentinel_x`', '`aias`' } |
-            Set-Content "$env:TEMP\legacy_to_aias.sql" -Encoding UTF8
-        docker cp "$env:TEMP\legacy_to_aias.sql" "aias-mysql:/tmp/import.sql" | Out-Null
-        docker exec aias-mysql sh -c "exec mysql -uroot -p'$rootPw' < /tmp/import.sql"
-        if ($LASTEXITCODE -ne 0) { Die "旧库导入 aias 失败，备份在 $bak" }
-        docker exec aias-mysql rm -f /tmp/import.sql 2>$null
-        Write-Info "数据迁移完成"
+
+        # 2) 建目标库（旧环境里 MYSQL_DATABASE=sentinel_x，aias 库可能根本不存在）
+        docker exec -e "MYSQL_PWD=$rootPw" aias-mysql mysql -uroot -e "CREATE DATABASE IF NOT EXISTS aias CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>$null
+        if ($LASTEXITCODE -ne 0) { Die "创建 aias 库失败，已中止（未修改 .env）" }
+
+        # 3) 导入：直接连到 aias，表会建在目标库里，不做任何文本替换
+        docker exec -e "MYSQL_PWD=$rootPw" aias-mysql sh -c "exec mysql -uroot aias < /tmp/legacy.sql"
+        if ($LASTEXITCODE -ne 0) { Die "旧库导入 aias 失败；备份在 $bak，.env 未修改" }
+
+        # 4) 校验：目标库至少要有表，且不是空的
+        $tableCount = docker exec -e "MYSQL_PWD=$rootPw" aias-mysql mysql -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='aias';" 2>$null
+        if (-not $tableCount -or [int]$tableCount -lt 1) {
+            Die "迁移后 aias 库里没有任何表；备份在 $bak，.env 未修改"
+        }
+        Write-Info "数据迁移完成：aias 库现有 $($tableCount.Trim()) 张表"
+        docker exec aias-mysql rm -f /tmp/legacy.sql 2>$null
     }
     Set-EnvVar -Key "MYSQL_DATABASE" -Value "aias"
     Set-EnvVar -Key "MYSQL_USER" -Value "aias"
