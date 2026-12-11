@@ -1,5 +1,5 @@
 # =============================================================
-# Sentinel-X V4.0 涓€閿儴缃茬紪鎺掞紙鐙珛 Docker 閮ㄧ讲浠撳簱锛?
+# AIAS 8.0 涓€閿儴缃茬紪鎺掞紙鐙珛 Docker 閮ㄧ讲浠撳簱锛?
 #
 # 鐩綍绾﹀畾锛?
 #   - 鏈枃浠朵綅浜?AIAS-docker/锛堥儴缃蹭粨搴擄級
@@ -21,7 +21,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-SentinelDev_Root_ChangeMe_2026}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-aias}
-      MYSQL_USER: ${MYSQL_USER:-sentinel}
+      MYSQL_USER: ${MYSQL_USER:-aias}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # P0-1: admin 账号不再由 MySQL 初始化脚本创建（旧 90-admin-user.sh / init.sql 已删除）。
       # 空库时 backend 在 Flyway 建完表后由 AdminAccountInitializer 自举，
@@ -84,7 +84,7 @@ services:
     container_name: aias-rabbitmq
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-aias}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_DEFAULT_VHOST:-/}
     volumes:
@@ -107,14 +107,14 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x
-    image: aias/backend:7.0
+    image: aias/backend:8.0
     container_name: aias-backend
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # 鏁版嵁婧愶紙瑕嗙洊 application.yml 榛樿鍊硷級
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-aias}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-sentinel}
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-aias}
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-SentinelDev_App_ChangeMe_2026}
       # Phase 5.4（2026-12-11 B5）：http_exchange → http_exchange_v2 迁移开关。
       # 写目标三态：v1（默认，产品行为不变）/ both（迁移窗口双写）/ v2（切读之后旧表已只读）。
@@ -129,7 +129,7 @@ services:
       # RabbitMQ锛坅pplication.yml 鍘熺敓璇诲彇 RABBITMQ_* 鍙橀噺锛?
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-aias}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       # JWT / CORS / RabbitMQ vhost 绛夋棤鐜鍙橀噺褰㈡€佺殑閰嶇疆锛岀粺涓€缁?SPRING_APPLICATION_JSON 娉ㄥ叆
       SPRING_APPLICATION_JSON: '{"jwt":{"secret":"${JWT_SECRET:-SentinelDev_Jwt_ChangeMe_32bytes_minimum_2026}","access-expire-time":${JWT_ACCESS_EXPIRE:-1800000},"refresh-expire-time":${JWT_REFRESH_EXPIRE:-604800000}},"cors":{"allowed-origins":"${CORS_ALLOWED_ORIGINS:-https://localhost,http://localhost,https://127.0.0.1,http://127.0.0.1,http://localhost:3000}"},"spring":{"rabbitmq":{"virtual-host":"${RABBITMQ_DEFAULT_VHOST:-/}"}}}'
@@ -192,7 +192,7 @@ services:
         WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
-    image: aias/engine:7.0
+    image: aias/engine:8.0
     container_name: aias-engine
     restart: unless-stopped
     environment:
@@ -200,7 +200,7 @@ services:
       # RabbitMQ锛堝搴斿紩鎿?config.py锛?
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-sentinel}
+      RABBITMQ_USER: ${RABBITMQ_DEFAULT_USER:-aias}
       RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-SentinelDev_MQ_ChangeMe_2026}
       TASK_QUEUE: scan_task_queue
       RESULT_QUEUE: scan_result_queue
@@ -254,7 +254,7 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: Dockerfile
-    image: aias/ai-platform:7.0
+    image: aias/ai-platform:8.0
     container_name: aias-ai
     restart: unless-stopped
     environment:
@@ -405,7 +405,7 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: docker/Dockerfile.runner
-    image: aias/sandbox-runner:7.0
+    image: aias/sandbox-runner:8.0
     container_name: aias-sandbox
     restart: unless-stopped
     privileged: true
@@ -462,7 +462,7 @@ services:
         # ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache} -> /app/.trivy-cache；
         # 需要"镜像内置库"的离线场景才设 WITH_TRIVY_DB=1 重建。
         WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
-    image: aias/engine:7.0
+    image: aias/engine:8.0
     container_name: aias-engine-tools
     restart: unless-stopped
     environment:
@@ -494,7 +494,7 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
-    image: aias/frontend:7.0
+    image: aias/frontend:8.0
     container_name: aias-frontend
     restart: unless-stopped
     ports:

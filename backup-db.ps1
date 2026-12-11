@@ -7,7 +7,7 @@
 # source ASCII avoids that while leaving the repo encoding convention
 # (UTF-8 without BOM) untouched.
 #
-# P1-10 fix: the old version hardcoded database sentinel_x / container
+# P1-10 fix: the old version hardcoded database aias / container
 # sentinel-mysql. Now everything is resolved from .env, then from the
 # live docker state, then from an override parameter.
 #

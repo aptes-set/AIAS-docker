@@ -59,11 +59,11 @@ else
 # AIAS 8.0 自动生成（quickstart.sh）
 TZ=Asia/Shanghai
 MYSQL_ROOT_PASSWORD=$(rand_hex 24)
-MYSQL_DATABASE=sentinel_x
-MYSQL_USER=sentinel
+MYSQL_DATABASE=aias
+MYSQL_USER=aias
 MYSQL_PASSWORD=$(rand_hex 24)
 REDIS_PASSWORD=$(rand_hex 24)
-RABBITMQ_DEFAULT_USER=sentinel
+RABBITMQ_DEFAULT_USER=aias
 RABBITMQ_DEFAULT_PASS=$(rand_hex 24)
 RABBITMQ_DEFAULT_VHOST=/
 JWT_SECRET=$(rand_hex 64)

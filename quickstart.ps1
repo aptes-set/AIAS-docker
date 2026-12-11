@@ -84,7 +84,7 @@ if (Test-Path $envPath) {
         "TZ=Asia/Shanghai"
         "MYSQL_ROOT_PASSWORD=$(New-Secret 24)"
         "MYSQL_DATABASE=aias"
-        "MYSQL_USER=sentinel"
+        "MYSQL_USER=aias"
         "MYSQL_PASSWORD=$(New-Secret 24)"
         "REDIS_PASSWORD=$(New-Secret 24)"
         "RABBITMQ_DEFAULT_USER=sentinel"

@@ -1,14 +1,16 @@
 ﻿# =============================================================
-# Sentinel-X V4.0 一键部署脚本（Windows / PowerShell 5.1+）
+# AIAS 8.0 一键部署脚本（Windows / PowerShell 5.1+）
 #
 # 流程：环境检测 -> Docker 检测 -> 创建环境变量 -> 拉取源码
 #       -> 构建镜像 -> 初始化数据库 -> 启动服务 -> 健康检查 -> 输出访问地址
-# 用法：.\deploy.ps1 [-SourceDir <源码仓库路径>]
+# 用法：.\deploy.ps1 [-SourceDir <源码仓库路径>] [-MigrateLegacyDb]
 # 依赖：Docker Desktop（含 Compose v2）、Git for Windows
 # =============================================================
 [CmdletBinding()]
 param(
-    [string]$SourceDir = ""
+    [string]$SourceDir = "",
+    # 旧部署（库名 sentinel_x / 用户 sentinel）保留数据时，用它做一次自动迁移
+    [switch]$MigrateLegacyDb
 )
 
 $ErrorActionPreference = "Stop"
@@ -131,6 +133,55 @@ if ($hashHits.Count -gt 0) {
 }
 
 Write-Step "4/9 拉取源码"
+
+# -------------------------------------------------------------
+# B9：旧命名（库名 sentinel_x / 应用用户 sentinel）迁移到 aias
+# 直接改 .env 会让 backend 连到一个空库、把老数据“隔离”在旧库里，
+# 所以这里必须先判断库里有没有数据，再决定是自动迁移还是停下来说明。
+# -------------------------------------------------------------
+$legacyDb = $false
+$legacyUser = $false
+$dbLine = Select-String -Path ".env" -Pattern "^MYSQL_DATABASE=(.+)$" | Select-Object -First 1
+$userLine = Select-String -Path ".env" -Pattern "^MYSQL_USER=(.+)$" | Select-Object -First 1
+if ($dbLine -and $dbLine.Matches[0].Groups[1].Value.Trim() -eq "sentinel_x") { $legacyDb = $true }
+if ($userLine -and $userLine.Matches[0].Groups[1].Value.Trim() -eq "sentinel") { $legacyUser = $true }
+
+if ($legacyDb -or $legacyUser) {
+    Write-Warn2 "检测到旧命名：MYSQL_DATABASE=sentinel_x / MYSQL_USER=sentinel（8.0 起统一为 aias）"
+    $hasVolume = @(docker volume ls --format "{{.Name}}" | Where-Object { $_ -like "*mysql_data" }).Count -gt 0
+    if ($hasVolume -and -not $MigrateLegacyDb) {
+        Die @"
+  已存在 MySQL 数据卷，直接改库名会让 backend 连到空库（老数据留在 sentinel_x 里）。
+  两种处理方式，任选其一：
+    1) 确认不需要老数据：docker compose down -v 后重跑本脚本（会清库）
+    2) 保留数据：先备份再自动迁移
+         .\deploy.ps1 -MigrateLegacyDb
+"@
+    }
+    if ($MigrateLegacyDb -and $hasVolume) {
+        Write-Info "开始迁移旧库 sentinel_x -> aias（先 dump 再导入）..."
+        $rootLineTmp = Select-String -Path ".env" -Pattern "^MYSQL_ROOT_PASSWORD=(.+)$" | Select-Object -First 1
+        $rootPw = if ($rootLineTmp) { $rootLineTmp.Matches[0].Groups[1].Value } else { "" }
+        $bak = "backups\db\legacy-$Ts.sql"
+        New-Item -ItemType Directory -Force -Path "backups\db" | Out-Null
+        docker exec aias-mysql sh -c "exec mysqldump -uroot -p'$rootPw' --single-transaction --routines --triggers --databases sentinel_x > /tmp/legacy.sql" 2>$null
+        if ($LASTEXITCODE -ne 0) { Die "旧库导出失败，已中止（未修改 .env）" }
+        docker cp "aias-mysql:/tmp/legacy.sql" $bak | Out-Null
+        docker exec aias-mysql rm -f /tmp/legacy.sql 2>$null
+        Write-Info "旧库已备份: $bak"
+        Get-Content $bak -Raw | ForEach-Object { $_ -replace '`sentinel_x`', '`aias`' } |
+            Set-Content "$env:TEMP\legacy_to_aias.sql" -Encoding UTF8
+        docker cp "$env:TEMP\legacy_to_aias.sql" "aias-mysql:/tmp/import.sql" | Out-Null
+        docker exec aias-mysql sh -c "exec mysql -uroot -p'$rootPw' < /tmp/import.sql"
+        if ($LASTEXITCODE -ne 0) { Die "旧库导入 aias 失败，备份在 $bak" }
+        docker exec aias-mysql rm -f /tmp/import.sql 2>$null
+        Write-Info "数据迁移完成"
+    }
+    Set-EnvVar -Key "MYSQL_DATABASE" -Value "aias"
+    Set-EnvVar -Key "MYSQL_USER" -Value "aias"
+    Write-Info "已把 .env 的库名/用户改为 aias"
+}
+
 $sourceRepoUrl = if ($env:SENTINEL_SOURCE_REPO_URL) { $env:SENTINEL_SOURCE_REPO_URL } else { "https://gitee.com/aptes-906/AIAS.git" }
 if (-not (Test-Path (Join-Path $SourceDir "backend\pom.xml"))) {
     Write-Info "源码目录无效（$SourceDir），尝试克隆源码仓库..."
@@ -156,10 +207,13 @@ Write-Info "源码就绪: $SourceDir @ $commitShort"
 Write-Step "5/9 构建镜像"
 $rollbackTag = "rollback-$Ts"
 $rebuilt = $false
+# 注意：不要用 `docker image inspect ... 2>$null` —— 镜像不存在时 docker 往 stderr 写，
+# PowerShell 5.1 在 $ErrorActionPreference=Stop 下会把它当成异常直接终止脚本
+# （首次部署必踩）。改成先列出现有 tag 再判断，全程不产生 stderr。
+$existingTags = @(docker images --format "{{.Repository}}:{{.Tag}}" 2>$null)
 foreach ($svc in @("backend", "engine", "ai-platform", "frontend")) {
-    docker image inspect "aias/${svc}:7.0" 2>$null | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-        docker tag "aias/${svc}:7.0" "aias/${svc}:$rollbackTag"
+    if ($existingTags -contains "aias/${svc}:8.0") {
+        docker tag "aias/${svc}:8.0" "aias/${svc}:$rollbackTag" | Out-Null
         $rebuilt = $true
     }
 }
@@ -236,16 +290,31 @@ function Read-EnvValue {
     return $Default
 }
 $mysqlRootPassword = Read-EnvValue "MYSQL_ROOT_PASSWORD"
-$dbName = Read-EnvValue "MYSQL_DATABASE" "sentinel_x"
+$dbName = Read-EnvValue "MYSQL_DATABASE" "aias"
 $adminExistedBefore = $false
 if ($mysqlRootPassword) {
-    $countOut = docker exec -e "MYSQL_PWD=$mysqlRootPassword" aias-mysql `
-        mysql -uroot -N -B -e "SELECT COUNT(*) FROM ``$dbName``.user_account WHERE username='admin';" 2>$null
-    if ($LASTEXITCODE -eq 0 -and $countOut -and $countOut.Trim() -eq "1") {
-        $adminExistedBefore = $true
-        Write-Warn2 "检测到数据库里已有 admin 账号：本次不会覆盖其密码（升级 / 复用数据卷）"
-    } else {
-        Write-Info "数据库里还没有 admin：本次由 backend 自举创建"
+    # 全新部署时 user_account 表还不存在，直接查询会报 1146；
+    # 而 PowerShell 5.1 在 EAP=Stop 下会把 docker 的 stderr 当成致命异常。
+    # 所以：先查 information_schema 判断表在不在，全程把 EAP 降到 Continue。
+    $eapPrev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $tableExists = docker exec -e "MYSQL_PWD=$mysqlRootPassword" aias-mysql `
+            mysql -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$dbName' AND table_name='user_account';" 2>$null
+        if ($tableExists -and $tableExists.Trim() -eq "1") {
+            $countOut = docker exec -e "MYSQL_PWD=$mysqlRootPassword" aias-mysql `
+                mysql -uroot -N -B -e "SELECT COUNT(*) FROM ``$dbName``.user_account WHERE username='admin';" 2>$null
+            if ($countOut -and $countOut.Trim() -eq "1") {
+                $adminExistedBefore = $true
+                Write-Warn2 "检测到数据库里已有 admin 账号：本次不会覆盖其密码（升级 / 复用数据卷）"
+            } else {
+                Write-Info "库里没有 admin：本次由 backend 自举创建"
+            }
+        } else {
+            Write-Info "空库（user_account 尚未创建）：admin 由 backend 启动时自举"
+        }
+    } finally {
+        $ErrorActionPreference = $eapPrev
     }
 }
 
@@ -321,6 +390,10 @@ Write-Info "应用账号就绪（ensure_app_user exit=0）"
 Write-Step "9/9 部署结果"
 $adminLine2 = Select-String -Path ".env" -Pattern "^ADMIN_PASSWORD=(.+)$" | Select-Object -First 1
 $adminPassOut = if ($adminLine2) { $adminLine2.Matches[0].Groups[1].Value } else { "" }
+# 老部署（quickstart.sh 早期版本）会留下 Sentinel@xxxxxx 这种弱口令，.env 复用时会原样带过来
+if ($adminPassOut -and ($adminPassOut -match '^Sentinel@' -or $adminPassOut.Length -lt 12)) {
+    Write-Warn2 "当前 ADMIN_PASSWORD 看起来是旧版弱口令（长度 $($adminPassOut.Length)）；建议登录后立即改密，或先运行 .\reset-admin-password.ps1"
+}
 $localIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
     Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.PrefixOrigin -ne 'WellKnown' } |
     Select-Object -First 1 -ExpandProperty IPAddress)

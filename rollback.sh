@@ -149,7 +149,7 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "images" ]; then
     RESTORED=0
     for svc in backend engine ai-platform frontend; do
       if docker image inspect "aias/$svc:$ROLLBACK_IMAGE_TAG" >/dev/null 2>&1; then
-        docker tag "aias/$svc:$ROLLBACK_IMAGE_TAG" "aias/$svc:7.0" && RESTORED=1
+        docker tag "aias/$svc:$ROLLBACK_IMAGE_TAG" "aias/$svc:8.0" && RESTORED=1
       else
         warn "镜像 aias/$svc:$ROLLBACK_IMAGE_TAG 不存在（首次部署前无旧版本），跳过"
       fi

@@ -1,7 +1,7 @@
 -- 历史补丁脚本（非幂等，执行前请备份）
 -- 注意：不要再用 UPDATE ... SET password=''：空 BCrypt 会永久锁死 admin。
 -- 重置管理员密码请用：.\reset-admin-password.ps1
-USE sentinel_x;
+USE aias;
 
 ALTER TABLE scan_task
   ADD COLUMN asset_type varchar(16) NOT NULL DEFAULT 'sandbox' COMMENT 'sandbox|real' AFTER auto_report,

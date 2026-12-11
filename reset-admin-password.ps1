@@ -38,7 +38,7 @@ try {
 
     $mp = ($lines | Where-Object { $_ -match '^MYSQL_ROOT_PASSWORD=' } | Select-Object -First 1) -replace '^MYSQL_ROOT_PASSWORD=', ''
     $db = ($lines | Where-Object { $_ -match '^MYSQL_DATABASE=' } | Select-Object -First 1) -replace '^MYSQL_DATABASE=', ''
-    if (-not $db) { $db = 'sentinel_x' }
+    if (-not $db) { $db = 'aias' }
 
     $marker = '$sentinel-plain$'
     $sql = "SET NAMES utf8mb4; UPDATE ``$db``.user_account SET password='$marker$Password', must_change_password=1 WHERE username='admin'; SELECT ROW_COUNT() AS updated;"

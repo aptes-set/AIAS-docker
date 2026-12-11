@@ -5,7 +5,7 @@
 源码在独立仓库 [aptes-set/AIAS](https://github.com/aptes-set/AIAS)，两个仓库**必须放在同级目录**（部署脚本默认去 `..\AIAS` 找源码）。
 
 > 版本对应：源码仓 `v8.0.0` ↔ 本仓 `v8.0.0`。
-> 已知偏差：Compose 与部署脚本里的镜像标签仍写作 `7.0`（`aias/backend:7.0` 等），属历史命名，不影响部署。
+> 镜像标签与源码版本一致：`aias/backend:8.0`、`aias/ai-platform:8.0`、`aias/engine:8.0`、`aias/sandbox-runner:8.0`、`aias/frontend:8.0`。
 
 > ⚠️ 仅用于**已获授权**的目标或你自己的实验环境。整套服务面向单机内网部署，不对公网开放。
 

@@ -25,7 +25,7 @@ set_env ADMIN_PASSWORD_HASH ""
 
 MP="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -n1 | cut -d= -f2-)"
 DB="$(grep -E '^MYSQL_DATABASE=' .env | head -n1 | cut -d= -f2-)"
-[ -n "$DB" ] || DB=sentinel_x
+[ -n "$DB" ] || DB=aias
 
 MARKER='$sentinel-plain$'
 SQL="SET NAMES utf8mb4; UPDATE \`${DB}\`.user_account SET password='${MARKER}${PASS}', must_change_password=1 WHERE username='admin';"

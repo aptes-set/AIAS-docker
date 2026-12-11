@@ -10,7 +10,7 @@ try {
     $lines = Get-Content '.env' -Encoding UTF8
     $mp = ($lines | Where-Object { $_ -match '^MYSQL_ROOT_PASSWORD=' } | Select-Object -First 1) -replace '^MYSQL_ROOT_PASSWORD=', ''
     $db = ($lines | Where-Object { $_ -match '^MYSQL_DATABASE=' } | Select-Object -First 1) -replace '^MYSQL_DATABASE=', ''
-    if (-not $db) { $db = 'sentinel_x' }
+    if (-not $db) { $db = 'aias' }
 
     $env:MYSQL_PWD = $mp
     $before = docker exec aias-mysql mysql -uroot -N -e "SELECT TABLE_NAME, TABLE_COLLATION FROM information_schema.tables WHERE table_schema='$db' AND TABLE_COLLATION <> 'utf8mb4_unicode_ci';"

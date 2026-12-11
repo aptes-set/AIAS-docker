@@ -140,6 +140,21 @@ else
   info "原 .env 已备份为 .env.bak-$TS"
 fi
 
+# B9：旧命名（库名 sentinel_x / 应用用户 sentinel）迁移到 aias
+LEGACY_DB="$(grep -E '^MYSQL_DATABASE=sentinel_x' .env >/dev/null 2>&1 && echo 1 || true)"
+LEGACY_USER="$(grep -E '^MYSQL_USER=sentinel$' .env >/dev/null 2>&1 && echo 1 || true)"
+if [ -n "$LEGACY_DB$LEGACY_USER" ]; then
+  warn "检测到旧命名：MYSQL_DATABASE=sentinel_x / MYSQL_USER=sentinel（8.0 起统一为 aias）"
+  if docker volume ls --format '{{.Name}}' | grep -q mysql_data; then
+    die "已存在 MySQL 数据卷，直接改库名会让 backend 连到空库。
+     处理方式（任选其一）：
+       1) 确认不需要老数据：docker compose down -v 后重跑本脚本
+       2) 保留数据：先 mysqldump sentinel_x 导出，改 .env 后导入到 aias（详见 docs/DEPLOYMENT.md）"
+  fi
+  sed -i.bak 's/^MYSQL_DATABASE=sentinel_x$/MYSQL_DATABASE=aias/; s/^MYSQL_USER=sentinel$/MYSQL_USER=aias/' .env
+  info "已把 .env 的库名/用户改为 aias"
+fi
+
 # 探测源码目录：优先相邻 AIAS，其次 projects/AIAS
 detect_source_dir(){
   if [ -n "$SOURCE_DIR_ARG" ]; then
@@ -218,8 +233,8 @@ step "5/9 构建镜像"
 ROLLBACK_TAG="rollback-$TS"
 REBUILT=0
 for svc in backend engine ai-platform frontend; do
-  if docker image inspect "aias/$svc:7.0" >/dev/null 2>&1; then
-    docker tag "aias/$svc:7.0" "aias/$svc:$ROLLBACK_TAG" && REBUILT=1
+  if docker image inspect "aias/$svc:8.0" >/dev/null 2>&1; then
+    docker tag "aias/$svc:8.0" "aias/$svc:$ROLLBACK_TAG" && REBUILT=1
   fi
 done
 if [ "$REBUILT" -eq 1 ]; then
@@ -330,7 +345,7 @@ step "8.5/9 应用账号（aias）自检"
 
 MYSQL_ROOT_PW="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
 DB_NAME="$(grep -E '^MYSQL_DATABASE=' .env | head -n1 | cut -d= -f2- || true)"
-[ -n "$DB_NAME" ] || DB_NAME="sentinel_x"
+[ -n "$DB_NAME" ] || DB_NAME="aias"
 
 if command -v pwsh >/dev/null 2>&1 && [ -f "${SOURCE_DIR}/scripts/migrate/ensure_app_user.ps1" ]; then
   pwsh -NoProfile -File "${SOURCE_DIR}/scripts/migrate/ensure_app_user.ps1" \
