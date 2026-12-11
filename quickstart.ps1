@@ -152,14 +152,34 @@ if ($LASTEXITCODE -ne 0) {
 Info "应用账号就绪（ensure_app_user exit=0）"
 
 $front = docker inspect -f '{{.State.Status}}' aias-frontend 2>$null
+
+# 凭据存一份到桌面，终端滚走了也能找回
+$desktopDir = [Environment]::GetFolderPath("Desktop")
+if (-not $desktopDir -or -not (Test-Path $desktopDir)) { $desktopDir = $PSScriptRoot }
+$credFile = Join-Path $desktopDir "AIAS-管理员凭据.txt"
+try {
+    [IO.File]::WriteAllText($credFile, @"
+AIAS 8.0 部署凭据
+生成时间 : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+访问地址 : http://127.0.0.1/      https://127.0.0.1/（自签名证书，点"继续"）
+管理员   : admin
+密码     : $(if ($adminPassword) { $adminPassword } else { '（.env 中无值，见 backend 日志或 reset-admin-password.ps1）' })
+
+首次登录会强制修改密码。多人使用时：admin 登录后到「设置 → 访问」新建用户并分配角色。
+忘记密码：cd "$PSScriptRoot"; .\reset-admin-password.ps1
+本文件含明文密码，看完请删除或妥善保存，不要提交到 Git。
+"@, (New-Object Text.UTF8Encoding($false)))
+    $credSaved = $credFile
+} catch { $credSaved = "写入失败：$($_.Exception.Message)" }
+
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " Sentinel-X 已启动" -ForegroundColor Green
-Write-Host "   URL:    https://localhost" -ForegroundColor White
+Write-Host " AIAS 8.0 已启动" -ForegroundColor Green
+Write-Host "   URL:    http://127.0.0.1/   （https://127.0.0.1/ 自签名）" -ForegroundColor White
 Write-Host "   账号:   admin" -ForegroundColor White
 if ($adminPassword) { Write-Host "   密码:   $adminPassword" -ForegroundColor Yellow }
-Write-Host "   API:    https://localhost/api" -ForegroundColor White
-Write-Host "   健康:   https://localhost/api/actuator/health（经 nginx 代理）" -ForegroundColor White
+Write-Host "   凭据:   $credSaved" -ForegroundColor DarkGray
+Write-Host "   API:    http://127.0.0.1/api" -ForegroundColor White
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "常用命令：" -ForegroundColor DarkGray

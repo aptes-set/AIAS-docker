@@ -54,9 +54,9 @@ if [ -f .env ]; then
   ADMIN_PASSWORD="$(grep -E '^ADMIN_PASSWORD=' .env | head -1 | cut -d= -f2- || true)"
 else
   info "生成随机密钥与密码..."
-  ADMIN_PASSWORD="Sentinel@$(rand_hex 6)"
+  ADMIN_PASSWORD="$(openssl rand -base64 18 2>/dev/null | tr -d '\n' || rand_hex 24)"
   cat > .env <<EOF
-# Sentinel-X 6.0 自动生成（quickstart.sh）
+# AIAS 8.0 自动生成（quickstart.sh）
 TZ=Asia/Shanghai
 MYSQL_ROOT_PASSWORD=$(rand_hex 24)
 MYSQL_DATABASE=sentinel_x

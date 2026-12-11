@@ -224,6 +224,31 @@ for ($i = 1; $i -le 60; $i++) {
 if (-not $ready) { Die "MySQL 启动超时，请排查: docker logs aias-mysql" }
 Write-Info "MySQL 已就绪"
 
+# -------------------------------------------------------------
+# 部署前探测：数据库里是否已经有 admin
+# 决定第 9 步该打印哪个密码 —— 已有 admin 时后端不会覆盖它，
+# 此时 .env 里的 ADMIN_PASSWORD 是旧值，打印出来会误导用户。
+# -------------------------------------------------------------
+function Read-EnvValue {
+    param([string]$Key, [string]$Default = "")
+    $line = Select-String -Path ".env" -Pattern "^$Key=(.*)$" | Select-Object -First 1
+    if ($line) { return $line.Matches[0].Groups[1].Value.Trim() }
+    return $Default
+}
+$mysqlRootPassword = Read-EnvValue "MYSQL_ROOT_PASSWORD"
+$dbName = Read-EnvValue "MYSQL_DATABASE" "sentinel_x"
+$adminExistedBefore = $false
+if ($mysqlRootPassword) {
+    $countOut = docker exec -e "MYSQL_PWD=$mysqlRootPassword" aias-mysql `
+        mysql -uroot -N -B -e "SELECT COUNT(*) FROM ``$dbName``.user_account WHERE username='admin';" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $countOut -and $countOut.Trim() -eq "1") {
+        $adminExistedBefore = $true
+        Write-Warn2 "检测到数据库里已有 admin 账号：本次不会覆盖其密码（升级 / 复用数据卷）"
+    } else {
+        Write-Info "数据库里还没有 admin：本次由 backend 自举创建"
+    }
+}
+
 # =============================================================
 # 6.5/9 数据库迁移（幂等：新装只登记，升级补齐 V2..Vn）
 # =============================================================
@@ -295,17 +320,71 @@ Write-Info "应用账号就绪（ensure_app_user exit=0）"
 # =============================================================
 Write-Step "9/9 部署结果"
 $adminLine2 = Select-String -Path ".env" -Pattern "^ADMIN_PASSWORD=(.+)$" | Select-Object -First 1
-$adminPassOut = if ($adminLine2) { $adminLine2.Matches[0].Groups[1].Value } else { "未找到（请检查 .env）" }
+$adminPassOut = if ($adminLine2) { $adminLine2.Matches[0].Groups[1].Value } else { "" }
+$localIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notmatch '^(127\.|169\.254\.)' -and $_.PrefixOrigin -ne 'WellKnown' } |
+    Select-Object -First 1 -ExpandProperty IPAddress)
+
+if ($adminExistedBefore) {
+    # 老库：后端不会覆盖既有密码，.env 里的值不可信，必须明确告诉用户去哪找
+    $credBlock = @"
+
+  管理员账号    : admin
+  密码          : 沿用数据库中已有的密码（本次部署**没有**修改它）
+                  .env 里的 ADMIN_PASSWORD 是历史值，可能已失效 —— 不要直接照抄
+  忘记密码      : cd $PSScriptRoot
+                  .\reset-admin-password.ps1
+"@
+    $desktopNote = "本次为升级/复用数据卷部署，管理员密码以数据库为准，未写入凭据文件。"
+    $desktopPass = "（见 .env 历史值，可能已失效；忘记请运行 reset-admin-password.ps1）"
+} else {
+    $credBlock = @"
+
+  管理员账号    : admin
+  初始密码      : $adminPassOut
+                  （首次登录会强制修改密码，请登录后立即更改）
+"@
+    $desktopNote = "首次部署生成的管理员密码，首次登录会强制修改。"
+    $desktopPass = $adminPassOut
+}
+
+# 把凭据写到桌面，方便用户之后再看（终端滚走了也不怕）
+$desktopDir = [Environment]::GetFolderPath("Desktop")
+if (-not $desktopDir -or -not (Test-Path $desktopDir)) { $desktopDir = $PSScriptRoot }
+$credFile = Join-Path $desktopDir "AIAS-管理员凭据.txt"
+$credText = @"
+AIAS 8.0 部署凭据
+生成时间 : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+访问地址 : http://127.0.0.1/          （本机）
+           http://$localIp/     （同内网其它机器，如可用）
+           https://127.0.0.1/         （自签名证书，浏览器提示风险点"继续"）
+管理员   : admin
+密码     : $desktopPass
+
+$desktopNote
+
+首次登录会强制修改密码。多人使用时：admin 登录后到「设置 → 访问」新建用户并分配角色。
+忘记密码：cd "$PSScriptRoot"; .\reset-admin-password.ps1
+本文件包含明文密码，看完请删除或妥善保存，不要提交到 Git。
+"@
+try {
+    [IO.File]::WriteAllText($credFile, $credText, (New-Object Text.UTF8Encoding($false)))
+    $credSaved = $credFile
+} catch {
+    $credSaved = "写入失败：$($_.Exception.Message)"
+}
+
 Write-Host @"
 
 ============================================================
-  Sentinel-X V4.0 部署完成
+  AIAS 8.0 部署完成
 ============================================================
-  访问地址      : https://localhost  （自签名证书，浏览器会提示风险，点击继续即可）
-  管理员账号    : admin
-  初始密码      : $adminPassOut
-                  （仅首次登录使用，系统会强制要求修改密码，请登录后立即更改）
-  后端指标接口  : http://127.0.0.1:8080/actuator/prometheus （供 Prometheus 抓取）
+  访问地址      : http://127.0.0.1/          （本机）
+                  http://$localIp/     （同内网其它机器）
+                  https://127.0.0.1/         （自签名证书，点"继续"即可）
+$credBlock
+  凭据已保存    : $credSaved
+  后端指标接口  : http://127.0.0.1:18082/actuator/prometheus
 
   常用命令：
     健康检查  : docker compose ps
@@ -317,5 +396,7 @@ Write-Host @"
   - .env 内含自动生成的数据库/Redis/MQ 密码与 JWT Secret，请勿提交 Git
   - 生产环境请将 certs/ 下的自签名证书替换为 CA 签发证书后重启 frontend
   - 本次部署快照: backups\last-deploy.env（镜像回滚标签 $rollbackTag）
+  - 想看密码：.\show-admin-password.ps1
 ============================================================
 "@
+

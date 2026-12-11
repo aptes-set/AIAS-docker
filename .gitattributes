@@ -1,0 +1,13 @@
+# 统一换行与文本属性，避免跨平台踩坑
+* text=auto
+
+# shell 脚本必须 LF，否则 Linux 上会 "syntax error near unexpected token"
+*.sh text eol=lf
+
+# PowerShell 脚本 Windows 友好；.ps1 需要 UTF-8 BOM 才能被 5.1 正确读取中文
+*.ps1 text eol=crlf
+
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.sql text eol=lf

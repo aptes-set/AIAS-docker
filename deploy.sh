@@ -323,28 +323,104 @@ if [ -x ./health-check.sh ]; then
   ./health-check.sh || warn "健康检查存在失败项，请根据上方输出排查"
 fi
 
+# -------------------------------------------------------------
+# 8.5 应用账号（aias）幂等补建 + 部署前 admin 探测
+# -------------------------------------------------------------
+step "8.5/9 应用账号（aias）自检"
+
+MYSQL_ROOT_PW="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
+DB_NAME="$(grep -E '^MYSQL_DATABASE=' .env | head -n1 | cut -d= -f2- || true)"
+[ -n "$DB_NAME" ] || DB_NAME="sentinel_x"
+
+if command -v pwsh >/dev/null 2>&1 && [ -f "${SOURCE_DIR}/scripts/migrate/ensure_app_user.ps1" ]; then
+  pwsh -NoProfile -File "${SOURCE_DIR}/scripts/migrate/ensure_app_user.ps1" \
+    -Host 127.0.0.1 -Port 3307 -User root -Password "$MYSQL_ROOT_PW" \
+    || die "ensure_app_user 失败：aias 用户未就绪，backend 会报 1045"
+  info "应用账号就绪"
+else
+  warn "未安装 pwsh 或缺少 ensure_app_user.ps1，跳过应用账号补建"
+  warn "老数据卷上首次启动前请手工执行该脚本，否则 backend 报 1045"
+fi
+
+ADMIN_EXISTED=0
+if [ -n "$MYSQL_ROOT_PW" ]; then
+  CNT="$(docker exec -e MYSQL_PWD="$MYSQL_ROOT_PW" aias-mysql \
+        mysql -uroot -N -B -e "SELECT COUNT(*) FROM \`${DB_NAME}\`.user_account WHERE username='admin';" 2>/dev/null || true)"
+  if [ "$(echo "${CNT:-0}" | tr -d '[:space:]')" = "1" ]; then
+    ADMIN_EXISTED=1
+    warn "检测到数据库里已有 admin：本次不会覆盖其密码（升级 / 复用数据卷）"
+  else
+    info "数据库里还没有 admin：本次由 backend 自举创建"
+  fi
+fi
+
 # =============================================================
 # 9. 输出访问地址
 # =============================================================
 step "9/9 部署结果"
 
 LOCAL_IP="$(hostname -I 2>/dev/null | awk '{print $1}' || ip -4 addr show scope global 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1 || true)"
-ADMIN_INIT_PASS="$(grep -E '^ADMIN_PASSWORD=' .env | head -n1 | cut -d= -f2-)"
+ADMIN_INIT_PASS="$(grep -E '^ADMIN_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
+
+# 凭据文件写到桌面（终端滚走了也能找回）
+CRED_DIR="${HOME}/Desktop"
+[ -d "$CRED_DIR" ] || CRED_DIR="${HOME}"
+CRED_FILE="${CRED_DIR}/AIAS-管理员凭据.txt"
+if [ "$ADMIN_EXISTED" = "1" ]; then
+  CRED_PASS="（沿用数据库里已有的密码，本次未修改；忘记请运行 ./reset-admin-password.sh）"
+  CRED_NOTE="本次为升级/复用数据卷部署，管理员密码以数据库为准。"
+else
+  CRED_PASS="${ADMIN_INIT_PASS:-（未在 .env 中找到，请看 backend 启动日志）}"
+  CRED_NOTE="首次部署生成的管理员密码，首次登录会强制修改。"
+fi
+if cat > "$CRED_FILE" <<EOF
+AIAS 8.0 部署凭据
+生成时间 : $(date '+%Y-%m-%d %H:%M:%S')
+访问地址 : http://127.0.0.1/          （本机）
+           http://${LOCAL_IP:-<内网IP>}/     （同内网其它机器）
+           https://127.0.0.1/         （自签名证书，浏览器提示风险点"继续"）
+管理员   : admin
+密码     : ${CRED_PASS}
+
+${CRED_NOTE}
+
+首次登录会强制修改密码。多人使用时：admin 登录后到「设置 → 访问」新建用户并分配角色。
+忘记密码：cd $(pwd); ./reset-admin-password.sh
+本文件包含明文密码，看完请删除或妥善保存，不要提交到 Git。
+EOF
+then
+  chmod 600 "$CRED_FILE" 2>/dev/null || true
+  CRED_SAVED="$CRED_FILE"
+else
+  CRED_SAVED="写入失败（权限不足），请看上方输出或 .env"
+fi
+
 cat <<EOF
 
 ============================================================
-  Sentinel-X V4.0 部署完成
+  AIAS 8.0 部署完成
 ============================================================
-  访问地址      : https://localhost  （自签名证书，浏览器会提示风险，点击继续即可）
+  访问地址      : http://127.0.0.1/          （本机）
+                  http://${LOCAL_IP:-<内网IP>}/     （同内网其它机器）
+                  https://127.0.0.1/         （自签名证书，点"继续"即可）
 EOF
-if [ -n "${LOCAL_IP:-}" ]; then
-  echo "  局域网访问    : https://${LOCAL_IP}"
+if [ "$ADMIN_EXISTED" = "1" ]; then
+  cat <<EOF
+  管理员账号    : admin
+  密码          : 沿用数据库中已有的密码（本次部署没有修改它）
+                  .env 里的值可能已失效，不要直接照抄
+  忘记密码      : cd $(pwd); ./reset-admin-password.sh
+EOF
+else
+  cat <<EOF
+  管理员账号    : admin
+  初始密码      : ${ADMIN_INIT_PASS:-未找到（请检查 .env）}
+                  （首次登录会强制修改密码，请登录后立即更改）
+EOF
 fi
 cat <<EOF
-  管理员账号    : admin
-  初始密码      : ${ADMIN_INIT_PASS:-未找到（请检查 .env 的 ADMIN_PASSWORD）}
-                  （仅首次登录使用，系统会强制要求修改密码，请登录后立即更改）
-  后端指标接口  : http://127.0.0.1:8080/actuator/prometheus （供 Prometheus 抓取）
+  凭据已保存    : ${CRED_SAVED}
+  后端指标接口  : http://127.0.0.1:18082/actuator/prometheus
 
   常用命令：
     健康检查  : ./health-check.sh
@@ -357,5 +433,6 @@ cat <<EOF
   - 生产环境请将 certs/ 下的自签名证书替换为 CA 签发证书后重启 frontend：
       $COMPOSE restart frontend
   - 本次部署快照: backups/last-deploy.env（镜像回滚标签 $ROLLBACK_TAG）
+  - 想看密码：./show-admin-password.sh
 ============================================================
 EOF
