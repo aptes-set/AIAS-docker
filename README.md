@@ -1,6 +1,6 @@
-# AIAS 7.0 Docker 部署仓库
+# AIAS 8.0 Docker 部署仓库
 
-本仓库承载 AIAS 7.0 的部署资产：Compose 编排、一键部署/回滚/健康检查、数据库初始化、Nginx、Prometheus。
+本仓库承载 AIAS 8.0 的部署资产：Compose 编排、一键部署/回滚/健康检查、数据库初始化、Nginx、Prometheus。
 
 业务源码位于同级仓库：
 
@@ -9,7 +9,11 @@ D:\projects\AIAS
 D:\projects\AIAS-docker
 ```
 
-> 当前状态以源码仓库 [docs/00-CURRENT-STATE.md](../AIAS/docs/00-CURRENT-STATE.md) 为准。
+> 版本对应：源码仓库 tag `v8.0.0` ↔ 本仓库 tag `v8.0.0`。
+> 已知偏差：Compose 与部署脚本里的**镜像 tag 仍写作 `7.0`**（`aias/backend:7.0` 等），
+> 属历史命名，未随 8.0 改名；对齐工作排在下一批（一键部署口径对齐），当前不影响部署。
+
+> 当前状态以源码仓库 [docs/STATE-MASTER.md](../AIAS/docs/STATE-MASTER.md) 为准。
 > 本仓库只负责部署，不重复定义项目完成度。
 
 ---
