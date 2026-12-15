@@ -411,6 +411,10 @@ services:
     image: aias/sandbox-runner:9.0
     container_name: aias-sandbox
     restart: unless-stopped
+    # 基础镜像用同版本的 aias/ai-platform:9.0：compose 必须先把它构建出来
+    depends_on:
+      ai-platform:
+        condition: service_started
     privileged: true
     user: "0:0"
     environment:
