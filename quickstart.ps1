@@ -1,4 +1,4 @@
-﻿# =============================================================
+# =============================================================
 # Sentinel-X 6.0 一键启动（Windows / PowerShell 5.1+）
 #
 # 用法：
@@ -159,7 +159,7 @@ if (-not $desktopDir -or -not (Test-Path $desktopDir)) { $desktopDir = $PSScript
 $credFile = Join-Path $desktopDir "AIAS-管理员凭据.txt"
 try {
     [IO.File]::WriteAllText($credFile, @"
-AIAS 8.0 部署凭据
+AIAS 9.0 部署凭据
 生成时间 : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 访问地址 : http://127.0.0.1/      https://127.0.0.1/（自签名证书，点"继续"）
 管理员   : admin
@@ -174,7 +174,7 @@ AIAS 8.0 部署凭据
 
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " AIAS 8.0 已启动" -ForegroundColor Green
+Write-Host " AIAS 9.0 已启动" -ForegroundColor Green
 Write-Host "   URL:    http://127.0.0.1/   （https://127.0.0.1/ 自签名）" -ForegroundColor White
 Write-Host "   账号:   admin" -ForegroundColor White
 if ($adminPassword) { Write-Host "   密码:   $adminPassword" -ForegroundColor Yellow }

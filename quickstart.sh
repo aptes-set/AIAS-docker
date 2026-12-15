@@ -56,7 +56,7 @@ else
   info "生成随机密钥与密码..."
   ADMIN_PASSWORD="$(openssl rand -base64 18 2>/dev/null | tr -d '\n' || rand_hex 24)"
   cat > .env <<EOF
-# AIAS 8.0 自动生成（quickstart.sh）
+# AIAS 9.0 自动生成（quickstart.sh）
 TZ=Asia/Shanghai
 MYSQL_ROOT_PASSWORD=$(rand_hex 24)
 MYSQL_DATABASE=aias

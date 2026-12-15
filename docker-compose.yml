@@ -1,5 +1,5 @@
 # =============================================================
-# AIAS 8.0 涓€閿儴缃茬紪鎺掞紙鐙珛 Docker 閮ㄧ讲浠撳簱锛?
+# AIAS 9.0 一键部署编排（独立 Docker 部署仓库）
 #
 # 鐩綍绾﹀畾锛?
 #   - 鏈枃浠朵綅浜?AIAS-docker/锛堥儴缃蹭粨搴擄級
@@ -35,6 +35,9 @@ services:
       - --max-connections=50
       - --innodb-log-buffer-size=8M
       - --innodb-flush-log-at-trx-commit=2
+      # V39 需要创建触发器（append-only）；非 SUPER 用户（aias）在 binlog 开启时会报 1419，
+      # 必须开这个开关，否则 Flyway 迁移 V39 失败、backend 起不来。
+      - --log-bin-trust-function-creators=1
     mem_limit: 1024m
     memswap_limit: 1024m
     volumes:
@@ -107,7 +110,7 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x
-    image: aias/backend:8.0
+    image: aias/backend:9.0
     container_name: aias-backend
     restart: unless-stopped
     environment:
@@ -192,7 +195,7 @@ services:
         WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-engine
-    image: aias/engine:8.0
+    image: aias/engine:9.0
     container_name: aias-engine
     restart: unless-stopped
     environment:
@@ -254,7 +257,7 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: Dockerfile
-    image: aias/ai-platform:8.0
+    image: aias/ai-platform:9.0
     container_name: aias-ai
     restart: unless-stopped
     environment:
@@ -405,7 +408,7 @@ services:
     build:
       context: ${SOURCE_DIR:-../AIAS}/ai-platform
       dockerfile: docker/Dockerfile.runner
-    image: aias/sandbox-runner:8.0
+    image: aias/sandbox-runner:9.0
     container_name: aias-sandbox
     restart: unless-stopped
     privileged: true
@@ -462,7 +465,7 @@ services:
         # ${TRIVY_DB_HOST_DIR:-./volumes/trivy-cache} -> /app/.trivy-cache；
         # 需要"镜像内置库"的离线场景才设 WITH_TRIVY_DB=1 重建。
         WITH_TRIVY_DB: ${WITH_TRIVY_DB:-0}
-    image: aias/engine:8.0
+    image: aias/engine:9.0
     container_name: aias-engine-tools
     restart: unless-stopped
     environment:
@@ -494,7 +497,7 @@ services:
       dockerfile: Dockerfile
 #      additional_contexts:
 #        project: ${SOURCE_DIR:-../projects}/sentinel-x-frontend
-    image: aias/frontend:8.0
+    image: aias/frontend:9.0
     container_name: aias-frontend
     restart: unless-stopped
     ports:

@@ -94,7 +94,7 @@ foreach ($net in @('sentinel-net', 'sx-sandbox-net', 'sx-egress-net')) {
 }
 
 Write-Step '检查镜像'
-foreach ($img in @('aias/backend:8.0', 'aias/ai-platform:8.0', 'aias/engine:8.0', 'aias/sandbox-runner:8.0', 'aias/frontend:8.0')) {
+foreach ($img in @('aias/backend:9.0', 'aias/ai-platform:9.0', 'aias/engine:9.0', 'aias/sandbox-runner:9.0', 'aias/frontend:9.0')) {
     docker image inspect $img *> $null
     if ($LASTEXITCODE -ne 0) { Write-Bad "缺少镜像 $img，请先构建/加载"; exit 1 }
 }

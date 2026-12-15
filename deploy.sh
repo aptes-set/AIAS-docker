@@ -233,8 +233,8 @@ step "5/9 构建镜像"
 ROLLBACK_TAG="rollback-$TS"
 REBUILT=0
 for svc in backend engine ai-platform frontend; do
-  if docker image inspect "aias/$svc:8.0" >/dev/null 2>&1; then
-    docker tag "aias/$svc:8.0" "aias/$svc:$ROLLBACK_TAG" && REBUILT=1
+  if docker image inspect "aias/$svc:9.0" >/dev/null 2>&1; then
+    docker tag "aias/$svc:9.0" "aias/$svc:$ROLLBACK_TAG" && REBUILT=1
   fi
 done
 if [ "$REBUILT" -eq 1 ]; then
@@ -389,7 +389,7 @@ else
   CRED_NOTE="首次部署生成的管理员密码，首次登录会强制修改。"
 fi
 if cat > "$CRED_FILE" <<EOF
-AIAS 8.0 部署凭据
+AIAS 9.0 部署凭据
 生成时间 : $(date '+%Y-%m-%d %H:%M:%S')
 访问地址 : http://127.0.0.1/          （本机）
            http://${LOCAL_IP:-<内网IP>}/     （同内网其它机器）
@@ -413,7 +413,7 @@ fi
 cat <<EOF
 
 ============================================================
-  AIAS 8.0 部署完成
+  AIAS 9.0 部署完成
 ============================================================
   访问地址      : http://127.0.0.1/          （本机）
                   http://${LOCAL_IP:-<内网IP>}/     （同内网其它机器）

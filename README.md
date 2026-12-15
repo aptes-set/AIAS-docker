@@ -1,11 +1,11 @@
 # AIAS-docker
 
-**AIAS 8.0 的部署仓库**：Compose 编排、一键部署 / 回滚 / 健康检查、Nginx、Prometheus 监控。
+**AIAS 9.0 的部署仓库**：Compose 编排、一键部署 / 回滚 / 健康检查、Nginx、Prometheus 监控。
 
 源码在独立仓库 [aptes-set/AIAS](https://github.com/aptes-set/AIAS)，两个仓库**必须放在同级目录**（部署脚本默认去 `..\AIAS` 找源码）。
 
-> 版本对应：源码仓 `v8.0.0` ↔ 本仓 `v8.0.0`。
-> 镜像标签与源码版本一致：`aias/backend:8.0`、`aias/ai-platform:8.0`、`aias/engine:8.0`、`aias/sandbox-runner:8.0`、`aias/frontend:8.0`。
+> 版本对应：源码仓 `v9.0.0` ↔ 本仓 `v9.0.0`。
+> 镜像标签与源码版本一致：`aias/backend:9.0`、`aias/ai-platform:9.0`、`aias/engine:9.0`、`aias/sandbox-runner:9.0`、`aias/frontend:9.0`。
 
 > ⚠️ 仅用于**已获授权**的目标或你自己的实验环境。整套服务面向单机内网部署，不对公网开放。
 

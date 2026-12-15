@@ -1,5 +1,5 @@
-﻿# =============================================================
-# AIAS 8.0 一键部署脚本（Windows / PowerShell 5.1+）
+# =============================================================
+# AIAS 9.0 一键部署脚本（Windows / PowerShell 5.1+）
 #
 # 流程：环境检测 -> Docker 检测 -> 创建环境变量 -> 拉取源码
 #       -> 构建镜像 -> 初始化数据库 -> 启动服务 -> 健康检查 -> 输出访问地址
@@ -258,8 +258,8 @@ $rebuilt = $false
 # （首次部署必踩）。改成先列出现有 tag 再判断，全程不产生 stderr。
 $existingTags = @(docker images --format "{{.Repository}}:{{.Tag}}" 2>$null)
 foreach ($svc in @("backend", "engine", "ai-platform", "frontend")) {
-    if ($existingTags -contains "aias/${svc}:8.0") {
-        docker tag "aias/${svc}:8.0" "aias/${svc}:$rollbackTag" | Out-Null
+    if ($existingTags -contains "aias/${svc}:9.0") {
+        docker tag "aias/${svc}:9.0" "aias/${svc}:$rollbackTag" | Out-Null
         $rebuilt = $true
     }
 }
@@ -472,7 +472,7 @@ $desktopDir = [Environment]::GetFolderPath("Desktop")
 if (-not $desktopDir -or -not (Test-Path $desktopDir)) { $desktopDir = $PSScriptRoot }
 $credFile = Join-Path $desktopDir "AIAS-管理员凭据.txt"
 $credText = @"
-AIAS 8.0 部署凭据
+AIAS 9.0 部署凭据
 生成时间 : $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 访问地址 : http://127.0.0.1/          （本机）
            http://$localIp/     （同内网其它机器，如可用）
@@ -496,7 +496,7 @@ try {
 Write-Host @"
 
 ============================================================
-  AIAS 8.0 部署完成
+  AIAS 9.0 部署完成
 ============================================================
   访问地址      : http://127.0.0.1/          （本机）
                   http://$localIp/     （同内网其它机器）
