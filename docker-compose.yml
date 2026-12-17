@@ -310,7 +310,7 @@ services:
       RUNTIME_MAX_SECONDS_PER_TASK: ${RUNTIME_MAX_SECONDS_PER_TASK:-21600}
       RUNTIME_MAX_TOKENS_PER_TASK: ${RUNTIME_MAX_TOKENS_PER_TASK:-8000000}
       # 默认 continuous：目标没完成就一直跑；只有 token 耗尽/模型无手段/用户停 才停
-      RUNTIME_BUDGET_MODE: ${RUNTIME_BUDGET_MODE:-continuous}
+      RUNTIME_BUDGET_MODE: ${RUNTIME_BUDGET_MODE:-ask}
       # 逃生阀：只有显式置 1 才在超预算时 finalize（默认关）
       RUNTIME_HARD_STOP: ${RUNTIME_HARD_STOP:-0}
       # 兼容旧变量名：新变量优先，保留它只为不让旧 .env 直接报错
@@ -358,8 +358,6 @@ services:
         condition: service_healthy
       qdrant:
         condition: service_started
-      sandbox-runner:
-        condition: service_started
       # P0-3: 工具侧车随默认栈启动（AI 的 nuclei/sqlmap/nikto/protocol_probe 依赖它）
       engine-tools:
         condition: service_started
@@ -374,6 +372,7 @@ services:
     # 鐢熶骇閮ㄧ讲璇风敤 docker-compose.yml 鍘熺増锛堟棤鎸傝浇锛夛紝瑙?docs/p0/06-P05-ENGINEERING.md
     volumes:
       - ${SOURCE_DIR:-../AIAS}/ai-platform/app:/app/app
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/services:/app/services:ro
       - ${SOURCE_DIR:-../AIAS}/ai-platform/knowledge:/app/knowledge
       - ${SOURCE_DIR:-../AIAS}/ai-platform/tests:/app/tests
       # 2026-12-10 审计 NEW-06：tools/auth-browser-helper.py 的单测要读源码。
@@ -440,6 +439,7 @@ services:
       - sx_task_workspaces:/var/lib/sentinel/tasks
       # P0.5 寮€鍙戞寕杞斤細涓?ai 鍚屾簮锛涘彧璇绘寕杞斤紝鍑忓皯鍐欏叆闈?
       - ${SOURCE_DIR:-../AIAS}/ai-platform/app:/app/app:ro
+      - ${SOURCE_DIR:-../AIAS}/ai-platform/services:/app/services:ro
       # P5锛氱绾胯祫浜э紙ghidra/rizin/foundry/wordlists/wheels锛夛紝鍙锛涙病鏈夌洰褰曚篃涓嶅奖鍝嶅惎鍔?
       - ${SOURCE_DIR:-../AIAS}/artifacts:/artifacts:ro
     networks:
